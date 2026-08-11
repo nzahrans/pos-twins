@@ -9,6 +9,7 @@ import 'presentation/pages/dashboard_page.dart';
 import 'presentation/pages/cashier_page.dart';
 import 'presentation/pages/stock_page.dart';
 import 'presentation/pages/report_page.dart';
+import 'presentation/pages/settings_page.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,6 +46,7 @@ class MyApp extends StatelessWidget {
           '/cashier': (context) => const CashierPage(),
           '/stock': (context) => const StockPage(),
           '/report': (context) => const ReportPage(),
+          '/settings': (context) => const SettingsPage(),
         },
       ),
     );

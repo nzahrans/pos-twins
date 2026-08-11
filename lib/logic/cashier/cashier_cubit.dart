@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import '../../data/database/db_helper.dart';
+import '../../services/transactions_provider.dart';
 import '../../data/models/product_model.dart';
 import '../../data/models/transaction_model.dart';
 import '../../data/models/transaction_detail_model.dart';
@@ -129,8 +129,11 @@ class CashierCubit extends Cubit<CashierState> {
         createdAt: now,
       );
 
-      // Save to SQLite
-      await DbHelper.instance.saveTransaction(transaction, state.cartItems);
+      // Save to MySQL via API
+      final successId = await TransactionsProvider.create(transaction, state.cartItems);
+      if (successId == null) {
+        throw Exception("Gagal menyimpan transaksi di server.");
+      }
 
       emit(state.copyWith(status: CashierStatus.success));
     } catch (e) {

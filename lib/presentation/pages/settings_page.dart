@@ -1,0 +1,935 @@
+import 'package:flutter/material.dart';
+import '../../core/theme/app_theme.dart';
+
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  // Store Profile Controllers
+  final _storeNameController = TextEditingController(text: 'Warung Twins');
+  final _storeAddressController = TextEditingController(text: 'Jl. Raya Kebon Jeruk No. 12, Jakarta');
+  final _storePhoneController = TextEditingController(text: '081234567890');
+  
+  // Tax & Currency States
+  bool _isTaxEnabled = true;
+  double _taxRate = 11.0;
+  String _currency = 'Rp';
+
+  // Printer Settings States
+  String _printerType = 'bluetooth'; // 'bluetooth', 'lan', 'none'
+  String _paperSize = '58mm'; // '58mm', '80mm'
+  bool _autoPrint = true;
+  String? _selectedBluetoothPrinter;
+  final _lanIpController = TextEditingController(text: '192.168.1.100');
+
+  // Simulated Bluetooth Device List
+  bool _isScanningBluetooth = false;
+  final List<Map<String, String>> _mockBluetoothDevices = [
+    {'name': 'RP80 Thermal Printer', 'address': '00:11:22:33:44:55'},
+    {'name': 'GP-5890 Series', 'address': 'AA:BB:CC:DD:EE:FF'},
+    {'name': 'PT-210 Printer', 'address': '12:34:56:78:90:AB'},
+  ];
+
+  // Payment Methods States
+  final Map<String, bool> _paymentMethods = {
+    'cash': true,
+    'qris': true,
+    'transfer': false,
+    'debit': false,
+  };
+
+  @override
+  void dispose() {
+    _storeNameController.dispose();
+    _storeAddressController.dispose();
+    _storePhoneController.dispose();
+    _lanIpController.dispose();
+    super.dispose();
+  }
+
+  void _scanBluetoothDevices() async {
+    setState(() {
+      _isScanningBluetooth = true;
+    });
+    // Simulate network/bluetooth scanning delay
+    await Future.delayed(const Duration(seconds: 2));
+    if (mounted) {
+      setState(() {
+        _isScanningBluetooth = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Pencarian printer selesai.'),
+          backgroundColor: AppColors.primary,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _saveSettings() {
+    // Show success dialog/snackbar
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Row(
+          children: [
+            Icon(Icons.check_circle, color: Colors.white),
+            SizedBox(width: 8),
+            Text('Pengaturan berhasil disimpan!'),
+          ],
+        ),
+        backgroundColor: AppColors.green,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  void _testPrint() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.print, color: AppColors.primary),
+            SizedBox(width: 8),
+            Text('Tes Cetak Struk'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Akan mengirim dokumen uji coba ke printer yang terhubung:',
+              style: TextStyle(fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.light,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Printer: ${_printerType == 'bluetooth' ? (_selectedBluetoothPrinter ?? 'Belum dipilih') : 'LAN (${_lanIpController.text})'}',
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                  ),
+                  Text('Ukuran Kertas: $_paperSize', style: const TextStyle(fontSize: 12)),
+                ],
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal', style: TextStyle(color: AppColors.textLight)),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Mencetak dokumen uji coba...'),
+                  backgroundColor: AppColors.primary,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: const Text('Cetak'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteAllData() {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: AppColors.error),
+            SizedBox(width: 8),
+            Text('Hapus Semua Data?'),
+          ],
+        ),
+        content: const Text(
+          'Tindakan ini akan menghapus seluruh data transaksi dan barang secara permanen dari penyimpanan lokal Anda. Tindakan ini tidak dapat dibatalkan.',
+          style: TextStyle(fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal', style: TextStyle(color: AppColors.textLight)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+            onPressed: () {
+              Navigator.pop(context);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Seluruh data berhasil dibersihkan!'),
+                  backgroundColor: AppColors.error,
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            },
+            child: const Text('Ya, Hapus Semua'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return DefaultTabController(
+      length: 4,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Pengaturan'),
+          bottom: const TabBar(
+            isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            labelColor: AppColors.primary,
+            unselectedLabelColor: AppColors.textLight,
+            indicatorColor: AppColors.primary,
+            indicatorWeight: 3,
+            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            tabs: [
+              Tab(icon: Icon(Icons.storefront), text: 'Profil Toko'),
+              Tab(icon: Icon(Icons.print), text: 'Printer'),
+              Tab(icon: Icon(Icons.payment), text: 'Pembayaran'),
+              Tab(icon: Icon(Icons.dns), text: 'Sistem & Backup'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          children: [
+            _buildStoreTab(),
+            _buildPrinterTab(),
+            _buildPaymentTab(),
+            _buildSystemTab(),
+          ],
+        ),
+        bottomNavigationBar: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withOpacity(0.05),
+                blurRadius: 10,
+                offset: const Offset(0, -5),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Kembali'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: ElevatedButton(
+                  onPressed: _saveSettings,
+                  child: const Text('Simpan'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // --- TAB PROFIL TOKO ---
+  Widget _buildStoreTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle('Profil Bisnis'),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                children: [
+                  // Mock Logo Upload UI
+                  Center(
+                    child: Stack(
+                      children: [
+                        CircleAvatar(
+                          radius: 50,
+                          backgroundColor: AppColors.primary.withOpacity(0.1),
+                          child: const Icon(Icons.store, size: 50, color: AppColors.primary),
+                        ),
+                        Positioned(
+                          bottom: 0,
+                          right: 0,
+                          child: CircleAvatar(
+                            radius: 18,
+                            backgroundColor: AppColors.primary,
+                            child: IconButton(
+                              icon: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
+                              onPressed: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Simulasi upload logo toko.'),
+                                    behavior: SnackBarBehavior.floating,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  
+                  // Store Name Input
+                  TextFormField(
+                    controller: _storeNameController,
+                    decoration: const InputDecoration(
+                      labelText: 'Nama Toko',
+                      prefixIcon: Icon(Icons.store),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Store Phone Input
+                  TextFormField(
+                    controller: _storePhoneController,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Nomor Telepon',
+                      prefixIcon: Icon(Icons.phone),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  
+                  // Store Address Input
+                  TextFormField(
+                    controller: _storeAddressController,
+                    maxLines: 3,
+                    decoration: const InputDecoration(
+                      labelText: 'Alamat Toko',
+                      prefixIcon: Padding(
+                        padding: EdgeInsets.only(bottom: 40.0),
+                        child: Icon(Icons.location_on),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          
+          _buildSectionTitle('Pajak & Mata Uang'),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text(
+                      'Terapkan Pajak (PPN)',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    subtitle: const Text('Secara otomatis menambahkan PPN ke transaksi'),
+                    value: _isTaxEnabled,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _isTaxEnabled = val;
+                      });
+                    },
+                  ),
+                  if (_isTaxEnabled) ...[
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Persentase Pajak (%)', style: TextStyle(fontSize: 14)),
+                          SizedBox(
+                            width: 100,
+                            height: 40,
+                            child: TextFormField(
+                              initialValue: _taxRate.toStringAsFixed(0),
+                              keyboardType: TextInputType.number,
+                              textAlign: TextAlign.center,
+                              decoration: InputDecoration(
+                                contentPadding: const EdgeInsets.all(8),
+                                border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                              onChanged: (val) {
+                                final double? rate = double.tryParse(val);
+                                if (rate != null) {
+                                  _taxRate = rate;
+                                }
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const Divider(),
+                  ListTile(
+                    title: const Text('Simbol Mata Uang', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    trailing: DropdownButton<String>(
+                      value: _currency,
+                      underline: const SizedBox(),
+                      items: const [
+                        DropdownMenuItem(value: 'Rp', child: Text('Rupiah (Rp)')),
+                        DropdownMenuItem(value: '\$', child: Text('Dollar (\$)')),
+                        DropdownMenuItem(value: '¥', child: Text('Yen (¥)')),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            _currency = val;
+                          });
+                        }
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- TAB PRINTER ---
+  Widget _buildPrinterTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle('Koneksi Printer'),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Pilih Jenis Koneksi Printer',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('Bluetooth')),
+                          selected: _printerType == 'bluetooth',
+                          selectedColor: AppColors.primary.withOpacity(0.2),
+                          checkmarkColor: AppColors.primary,
+                          labelStyle: TextStyle(
+                            color: _printerType == 'bluetooth' ? AppColors.primary : AppColors.textLight,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          onSelected: (selected) {
+                            if (selected) setState(() => _printerType = 'bluetooth');
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('LAN / Wifi')),
+                          selected: _printerType == 'lan',
+                          selectedColor: AppColors.primary.withOpacity(0.2),
+                          checkmarkColor: AppColors.primary,
+                          labelStyle: TextStyle(
+                            color: _printerType == 'lan' ? AppColors.primary : AppColors.textLight,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          onSelected: (selected) {
+                            if (selected) setState(() => _printerType = 'lan');
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ChoiceChip(
+                          label: const Center(child: Text('Tanpa Printer')),
+                          selected: _printerType == 'none',
+                          selectedColor: AppColors.primary.withOpacity(0.2),
+                          checkmarkColor: AppColors.primary,
+                          labelStyle: TextStyle(
+                            color: _printerType == 'none' ? AppColors.primary : AppColors.textLight,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          onSelected: (selected) {
+                            if (selected) setState(() => _printerType = 'none');
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  
+                  if (_printerType == 'bluetooth') ...[
+                    const SizedBox(height: 24),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Printer Bluetooth Terdekat',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                        ),
+                        _isScanningBluetooth
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                              )
+                            : TextButton.icon(
+                                icon: const Icon(Icons.refresh, size: 16),
+                                label: const Text('Cari Ulang'),
+                                onPressed: _scanBluetoothDevices,
+                              ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ListView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: _mockBluetoothDevices.length,
+                      itemBuilder: (context, index) {
+                        final device = _mockBluetoothDevices[index];
+                        final isSelected = _selectedBluetoothPrinter == device['name'];
+                        return Card(
+                          elevation: 0,
+                          color: isSelected ? AppColors.primary.withOpacity(0.05) : Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            side: BorderSide(
+                              color: isSelected ? AppColors.primary : Colors.grey.shade200,
+                              width: isSelected ? 1.5 : 1,
+                            ),
+                          ),
+                          child: ListTile(
+                            leading: Icon(
+                              Icons.print,
+                              color: isSelected ? AppColors.primary : Colors.grey,
+                            ),
+                            title: Text(
+                              device['name']!,
+                              style: TextStyle(
+                                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                              ),
+                            ),
+                            subtitle: Text(device['address']!),
+                            trailing: isSelected
+                                ? const Icon(Icons.check_circle, color: AppColors.primary)
+                                : const Icon(Icons.arrow_forward_ios, size: 14),
+                            onTap: () {
+                              setState(() {
+                                _selectedBluetoothPrinter = device['name'];
+                              });
+                            },
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+
+                  if (_printerType == 'lan') ...[
+                    const SizedBox(height: 24),
+                    const Text(
+                      'Masukkan IP Address Printer',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _lanIpController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Printer IP Address',
+                        prefixIcon: Icon(Icons.settings_ethernet),
+                        hintText: 'e.g. 192.168.1.100',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Row(
+                      children: [
+                        Icon(Icons.info_outline, size: 14, color: AppColors.textLight),
+                        SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Pastikan perangkat Anda dan printer terhubung ke jaringan Wi-Fi/LAN yang sama.',
+                            style: TextStyle(fontSize: 12, color: AppColors.textLight),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          
+          if (_printerType != 'none') ...[
+            const SizedBox(height: 24),
+            _buildSectionTitle('Konfigurasi Struk'),
+            Card(
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: Colors.grey.shade200),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                child: Column(
+                  children: [
+                    ListTile(
+                      title: const Text('Ukuran Kertas Thermal', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                      trailing: DropdownButton<String>(
+                        value: _paperSize,
+                        underline: const SizedBox(),
+                        items: const [
+                          DropdownMenuItem(value: '58mm', child: Text('58 mm (Standar)')),
+                          DropdownMenuItem(value: '80mm', child: Text('80 mm (Besar)')),
+                        ],
+                        onChanged: (val) {
+                          if (val != null) {
+                            setState(() {
+                              _paperSize = val;
+                            });
+                          }
+                        },
+                      ),
+                    ),
+                    const Divider(),
+                    SwitchListTile(
+                      title: const Text(
+                        'Cetak Otomatis Struk',
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                      ),
+                      subtitle: const Text('Cetak struk belanja instan saat transaksi selesai'),
+                      value: _autoPrint,
+                      activeColor: AppColors.primary,
+                      onChanged: (val) {
+                        setState(() {
+                          _autoPrint = val;
+                        });
+                      },
+                    ),
+                    const Divider(),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8.0),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: _testPrint,
+                          icon: const Icon(Icons.print),
+                          label: const Text('Cetak Dokumen Percobaan'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // --- TAB METODE PEMBAYARAN ---
+  Widget _buildPaymentTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle('Metode Pembayaran Aktif'),
+          const Padding(
+            padding: EdgeInsets.only(left: 4.0, bottom: 12.0),
+            child: Text(
+              'Pilih opsi metode pembayaran yang akan ditampilkan pada kasir saat melakukan checkout.',
+              style: TextStyle(fontSize: 13, color: AppColors.textLight),
+            ),
+          ),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    title: const Text('Tunai (Cash)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    subtitle: const Text('Pembayaran manual menggunakan uang fisik'),
+                    value: _paymentMethods['cash']!,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _paymentMethods['cash'] = val;
+                      });
+                    },
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text('QRIS / E-Wallet', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    subtitle: const Text('Opsi QRIS Gopay, OVO, Dana, LinkAja'),
+                    value: _paymentMethods['qris']!,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _paymentMethods['qris'] = val;
+                      });
+                    },
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text('Transfer Bank', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    subtitle: const Text('Metode pembayaran melalui transfer rekening bank'),
+                    value: _paymentMethods['transfer']!,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _paymentMethods['transfer'] = val;
+                      });
+                    },
+                  ),
+                  const Divider(),
+                  SwitchListTile(
+                    title: const Text('Kartu Debit / Kredit', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                    subtitle: const Text('Mesin EDC (BCA, Mandiri, BRI, dll)'),
+                    value: _paymentMethods['debit']!,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _paymentMethods['debit'] = val;
+                      });
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- TAB SISTEM & BACKUP ---
+  Widget _buildSystemTab() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildSectionTitle('Cadangkan & Pulihkan Data'),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: AppColors.primary.withOpacity(0.1),
+                        child: const Icon(Icons.cloud_upload, color: AppColors.primary),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Cadangkan Data (Backup)',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            Text(
+                              'Ekspor seluruh database lokal menjadi berkas backup (.json) ke penyimpanan perangkat.',
+                              style: TextStyle(fontSize: 12, color: AppColors.textLight),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.primary.withOpacity(0.1),
+                        foregroundColor: AppColors.primary,
+                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Simulasi pembuatan berkas backup... Berhasil diekspor!'),
+                            backgroundColor: AppColors.primary,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.download),
+                      label: const Text('Buat Cadangan Baru'),
+                    ),
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16.0),
+                    child: Divider(),
+                  ),
+                  Row(
+                    children: [
+                      CircleAvatar(
+                        backgroundColor: AppColors.yellow.withOpacity(0.1),
+                        child: const Icon(Icons.cloud_download, color: AppColors.yellow),
+                      ),
+                      const SizedBox(width: 16),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Pulihkan Data (Restore)',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            ),
+                            Text(
+                              'Impor database lokal dari berkas cadangan (.json) yang sebelumnya disimpan.',
+                              style: TextStyle(fontSize: 12, color: AppColors.textLight),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: AppColors.yellow,
+                        side: const BorderSide(color: AppColors.yellow),
+                      ),
+                      onPressed: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Simulasi pemilihan berkas restore... Data dipulihkan!'),
+                            backgroundColor: AppColors.yellow,
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.upload_file),
+                      label: const Text('Pilih Berkas Cadangan'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          
+          _buildSectionTitle('Zona Bahaya'),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: AppColors.error.withOpacity(0.3)),
+            ),
+            color: AppColors.error.withOpacity(0.02),
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Penghapusan Data Permanen',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.error, fontSize: 15),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Menghapus seluruh database produk, histori penjualan, laba rugi, dan seluruh pengaturan yang tersimpan.',
+                    style: TextStyle(fontSize: 13, color: AppColors.textDark),
+                  ),
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.error,
+                      ),
+                      onPressed: _confirmDeleteAllData,
+                      icon: const Icon(Icons.delete_forever),
+                      label: const Text('Reset Seluruh Data Aplikasi'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 4.0, bottom: 8.0, top: 8.0),
+      child: Text(
+        title,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.bold,
+          color: AppColors.textDark,
+        ),
+      ),
+    );
+  }
+}

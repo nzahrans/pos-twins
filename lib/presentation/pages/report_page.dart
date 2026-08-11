@@ -3,7 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/currency_formatter.dart';
-import '../../data/database/db_helper.dart';
+import '../../services/reports_provider.dart';
 import '../../data/models/transaction_model.dart';
 import '../../data/models/transaction_detail_model.dart';
 import '../../logic/report/report_cubit.dart';
@@ -434,9 +434,10 @@ class _ReportPageState extends State<ReportPage> {
     showDialog(
       context: context,
       builder: (context) {
-        return FutureBuilder<List<TransactionDetailModel>>(
-          future: DbHelper.instance.getTransactionDetails(trx.id!),
+        return FutureBuilder<List<TransactionDetailModel>?>(
+          future: ReportsProvider.getTransactionDetails(trx.id!),
           builder: (context, snapshot) {
+            final details = snapshot.data ?? [];
             return AlertDialog(
               backgroundColor: Colors.white,
               title: Column(
@@ -466,9 +467,9 @@ class _ReportPageState extends State<ReportPage> {
                               Flexible(
                                 child: ListView.builder(
                                   shrinkWrap: true,
-                                  itemCount: snapshot.data!.length,
+                                  itemCount: details.length,
                                   itemBuilder: (context, index) {
-                                    final item = snapshot.data![index];
+                                    final item = details[index];
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(vertical: 4),
                                       child: Row(

@@ -50,6 +50,10 @@ class _DashboardPageState extends State<DashboardPage> {
             icon: const Icon(Icons.refresh, color: AppColors.textDark),
             onPressed: () => context.read<DashboardCubit>().loadDashboard(),
           ),
+          IconButton(
+            icon: const Icon(Icons.settings, color: AppColors.textDark),
+            onPressed: () => Navigator.pushNamed(context, '/settings'),
+          ),
         ],
       ),
       body: BlocBuilder<DashboardCubit, DashboardState>(

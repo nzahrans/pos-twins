@@ -1,5 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../data/database/db_helper.dart';
+import '../../services/reports_provider.dart';
+import '../../services/transactions_provider.dart';
+import '../../data/models/transaction_model.dart';
 import 'report_state.dart';
 
 class ReportCubit extends Cubit<ReportState> {
@@ -14,32 +16,29 @@ class ReportCubit extends Cubit<ReportState> {
     final endDate = end ?? DateTime(now.year, now.month, now.day, 23, 59, 59);
 
     try {
-      // 1. Finance summary
-      final summary = await DbHelper.instance.getFinanceSummary(startDate, endDate);
-      final revenue = summary['revenue'] ?? 0.0;
-      final cost = summary['cost'] ?? 0.0;
-      final profit = summary['profit'] ?? 0.0;
-      final discount = summary['discount'] ?? 0.0;
+      final data = await ReportsProvider.getSummary(startDate, endDate);
 
-      // 2. Best selling products
-      final bestSellers = await DbHelper.instance.getBestSellingProducts(startDate, endDate);
+      if (data != null) {
+        final summary = data['summary'] as Map<String, dynamic>;
+        final bestSellers = List<Map<String, dynamic>>.from(data['best_sellers'] ?? []);
+        
+        final transactionsList = (data['transactions'] as List)
+            .map((json) => TransactionModel.fromMap(json))
+            .toList();
 
-      // 3. Transactions list
-      final transactions = await DbHelper.instance.getTransactions(
-        startDate: startDate,
-        endDate: endDate,
-      );
-
-      emit(ReportLoaded(
-        startDate: startDate,
-        endDate: endDate,
-        totalRevenue: revenue,
-        totalCost: cost,
-        totalProfit: profit,
-        totalDiscount: discount,
-        bestSellers: bestSellers,
-        transactions: transactions,
-      ));
+        emit(ReportLoaded(
+          startDate: startDate,
+          endDate: endDate,
+          totalRevenue: (summary['revenue'] as num).toDouble(),
+          totalCost: (summary['cost'] as num).toDouble(),
+          totalProfit: (summary['profit'] as num).toDouble(),
+          totalDiscount: (summary['discount'] as num).toDouble(),
+          bestSellers: bestSellers,
+          transactions: transactionsList,
+        ));
+      } else {
+        emit(ReportError('Gagal memuat data laporan dari server.'));
+      }
     } catch (e) {
       emit(ReportError('Gagal memuat laporan: ${e.toString()}'));
     }
@@ -47,7 +46,10 @@ class ReportCubit extends Cubit<ReportState> {
 
   Future<void> deleteInvoice(int id, DateTime start, DateTime end) async {
     try {
-      await DbHelper.instance.deleteTransaction(id);
+      final success = await TransactionsProvider.delete(id);
+      if (!success) {
+        throw Exception("Gagal membatalkan transaksi di server.");
+      }
       await loadReports(start: start, end: end);
     } catch (e) {
       emit(ReportError('Gagal menghapus transaksi: ${e.toString()}'));
