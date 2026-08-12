@@ -22,6 +22,7 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
   late TabController _tabController;
   String _searchQuery = '';
   int? _selectedCategoryId;
+  bool _showCategoriesFirst = true;
   final TextEditingController _discountController = TextEditingController();
 
   @override
@@ -144,9 +145,13 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
   }
 
   Widget _buildProductsPanel(ProductLoaded prodState, List<ProductModel> filteredProducts) {
+    final categories = prodState.categories;
+    final uncategorizedCount = prodState.products.where((p) => p.categoryId == null).length;
+
     return Padding(
       padding: const EdgeInsets.all(12.0),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // Search & Filter header
           Row(
@@ -179,57 +184,102 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
           ),
           const SizedBox(height: 12),
 
-          // Categories chips
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilterChip(
-                    label: const Text('Semua'),
-                    selected: _selectedCategoryId == null,
-                    onSelected: (selected) {
-                      setState(() {
-                        _selectedCategoryId = null;
-                      });
-                    },
-                    selectedColor: AppColors.primary.withOpacity(0.2),
-                    checkmarkColor: AppColors.primary,
-                    labelStyle: TextStyle(
-                      color: _selectedCategoryId == null ? AppColors.primary : AppColors.textDark,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                ...prodState.categories.map((cat) {
-                  final isSelected = _selectedCategoryId == cat.id;
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(cat.name),
-                      selected: isSelected,
-                      onSelected: (selected) {
-                        setState(() {
-                          _selectedCategoryId = selected ? cat.id : null;
-                        });
-                      },
-                      selectedColor: AppColors.primary.withOpacity(0.2),
-                      checkmarkColor: AppColors.primary,
-                      labelStyle: TextStyle(
-                        color: isSelected ? AppColors.primary : AppColors.textDark,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  );
-                }),
-              ],
+          // View Mode Selector
+          SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment<bool>(
+                value: true,
+                label: Text('Kategori'),
+                icon: Icon(Icons.category_outlined, size: 18),
+              ),
+              ButtonSegment<bool>(
+                value: false,
+                label: Text('Produk'),
+                icon: Icon(Icons.list_alt, size: 18),
+              ),
+            ],
+            selected: {_showCategoriesFirst},
+            onSelectionChanged: (Set<bool> newSelection) {
+              setState(() {
+                _showCategoriesFirst = newSelection.first;
+                _selectedCategoryId = null; // Reset category filter on toggle
+              });
+            },
+            style: SegmentedButton.styleFrom(
+              selectedBackgroundColor: AppColors.primary.withOpacity(0.15),
+              selectedForegroundColor: AppColors.primary,
+              textStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+              padding: const EdgeInsets.symmetric(vertical: 8),
             ),
           ),
           const SizedBox(height: 12),
 
-          // Grid View of Products
+          // Layout display based on selection
+          Expanded(
+            child: _showCategoriesFirst
+                ? _buildCategoryFirstView(prodState, filteredProducts, categories, uncategorizedCount)
+                : _buildDirectProductView(prodState, filteredProducts),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // View 1: Tampilan Produk Langsung
+  Widget _buildDirectProductView(ProductLoaded prodState, List<ProductModel> filteredProducts) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Product List
+        Expanded(
+          child: filteredProducts.isEmpty
+              ? const Center(
+                  child: Text(
+                    'Produk tidak ditemukan.',
+                    style: TextStyle(color: Colors.grey),
+                  ),
+                )
+              : ListView.builder(
+                  itemCount: filteredProducts.length,
+                  itemBuilder: (context, index) {
+                    final product = filteredProducts[index];
+                    final categoryName = prodState.categories
+                        .firstWhere((c) => c.id == product.categoryId,
+                            orElse: () => CategoryModel(name: 'Lain-lain'))
+                        .name;
+
+                    return _buildProductListItem(product, categoryName);
+                  },
+                ),
+        ),
+      ],
+    );
+  }
+
+  // View 2: Tampilan Kategori Dulu
+  Widget _buildCategoryFirstView(
+    ProductLoaded prodState,
+    List<ProductModel> filteredProducts,
+    List<CategoryModel> categories,
+    int uncategorizedCount,
+  ) {
+    // If user is searching, bypass category grid and show matching products directly (UX improvement)
+    if (_searchQuery.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4.0),
+            child: Text(
+              'Hasil Pencarian untuk "$_searchQuery":',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Expanded(
             child: filteredProducts.isEmpty
                 ? const Center(
@@ -238,13 +288,7 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
                       style: TextStyle(color: Colors.grey),
                     ),
                   )
-                : GridView.builder(
-                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                      maxCrossAxisExtent: 180,
-                      mainAxisSpacing: 12,
-                      crossAxisSpacing: 12,
-                      childAspectRatio: 0.75,
-                    ),
+                : ListView.builder(
                     itemCount: filteredProducts.length,
                     itemBuilder: (context, index) {
                       final product = filteredProducts[index];
@@ -253,20 +297,203 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
                               orElse: () => CategoryModel(name: 'Lain-lain'))
                           .name;
 
-                      return _buildProductCard(product, categoryName);
+                      return _buildProductListItem(product, categoryName);
                     },
                   ),
           ),
         ],
+      );
+    }
+
+    // Otherwise, show categories or filtered products by category
+    if (_selectedCategoryId == null) {
+      // Show Category List
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 4.0),
+            child: Text(
+              'Pilih Kategori:',
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+                color: AppColors.textDark,
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Expanded(
+            child: ListView.builder(
+              itemCount: categories.length + (uncategorizedCount > 0 ? 1 : 0),
+              itemBuilder: (context, index) {
+                if (index < categories.length) {
+                  final cat = categories[index];
+                  final count = prodState.products.where((p) => p.categoryId == cat.id).length;
+                  return _buildCategoryListItem(cat, count);
+                } else {
+                  return _buildCategoryListItem(
+                    CategoryModel(id: null, name: 'Lain-lain'),
+                    uncategorizedCount,
+                  );
+                }
+              },
+            ),
+          ),
+        ],
+      );
+    } else {
+      // Show products in selected category
+      final selectedCategoryName = prodState.categories
+          .firstWhere((c) => c.id == _selectedCategoryId,
+              orElse: () => CategoryModel(id: null, name: 'Lain-lain'))
+          .name;
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Breadcrumbs / Back button row
+          Row(
+            children: [
+              IconButton(
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.primary.withOpacity(0.1),
+                  foregroundColor: AppColors.primary,
+                ),
+                icon: const Icon(Icons.arrow_back, size: 18),
+                onPressed: () {
+                  setState(() {
+                    _selectedCategoryId = null;
+                  });
+                },
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  selectedCategoryName,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.textDark,
+                  ),
+                ),
+              ),
+              Text(
+                '${filteredProducts.length} Produk',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppColors.textLight,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Product List inside category
+          Expanded(
+            child: filteredProducts.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Tidak ada produk di kategori ini.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: filteredProducts.length,
+                    itemBuilder: (context, index) {
+                      final product = filteredProducts[index];
+                      final categoryName = prodState.categories
+                          .firstWhere((c) => c.id == product.categoryId,
+                              orElse: () => CategoryModel(name: 'Lain-lain'))
+                          .name;
+
+                      return _buildProductListItem(product, categoryName);
+                    },
+                  ),
+          ),
+        ],
+      );
+    }
+  }
+
+  Widget _buildCategoryListItem(CategoryModel category, int productCount) {
+    return Card(
+      elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: AppColors.primary.withOpacity(0.1),
+          width: 1,
+        ),
+      ),
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedCategoryId = category.id;
+          });
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(12.0),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withOpacity(0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.folder_open_outlined,
+                  size: 20,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      category.name,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: AppColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$productCount Produk',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.textLight,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios,
+                size: 14,
+                color: AppColors.textLight,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  Widget _buildProductCard(ProductModel product, String categoryName) {
+  Widget _buildProductListItem(ProductModel product, String categoryName) {
     final bool isOutOfStock = product.stock <= 0;
 
     return Card(
       elevation: 0,
+      margin: const EdgeInsets.symmetric(vertical: 4),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
@@ -283,102 +510,113 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
               },
         child: Opacity(
           opacity: isOutOfStock ? 0.6 : 1.0,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Product Image / Placeholder
-              Expanded(
-                flex: 4,
-                child: Container(
-                  width: double.infinity,
-                  color: AppColors.primary.withOpacity(0.05),
+          child: Padding(
+            padding: const EdgeInsets.all(10.0),
+            child: Row(
+              children: [
+                // Product Icon
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
                   child: Center(
                     child: Icon(
                       Icons.fastfood,
-                      size: 40,
+                      size: 26,
                       color: AppColors.primary.withOpacity(0.4),
                     ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 12),
 
-              // Product Info
-              Expanded(
-                flex: 5,
-                child: Padding(
-                  padding: const EdgeInsets.all(8.0),
+                // Product details
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            categoryName.toUpperCase(),
-                            style: const TextStyle(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.textLight,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            product.name,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.textDark,
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
+                      Text(
+                        categoryName.toUpperCase(),
+                        style: const TextStyle(
+                          fontSize: 8,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textLight,
+                        ),
                       ),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            CurrencyFormatter.format(product.price),
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                              color: AppColors.primary,
-                            ),
+                      const SizedBox(height: 2),
+                      Text(
+                        product.name,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.textDark,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+
+                      // Stock label
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        decoration: BoxDecoration(
+                          color: isOutOfStock
+                              ? AppColors.error.withOpacity(0.1)
+                              : product.stock <= 5
+                                  ? AppColors.yellow.withOpacity(0.1)
+                                  : Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          isOutOfStock ? 'Habis' : 'Stok: ${product.stock}',
+                          style: TextStyle(
+                            fontSize: 8,
+                            fontWeight: FontWeight.bold,
+                            color: isOutOfStock
+                                ? AppColors.error
+                                : product.stock <= 5
+                                    ? AppColors.yellow
+                                    : Colors.grey.shade700,
                           ),
-                          // Stock count
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: isOutOfStock
-                                  ? AppColors.error.withOpacity(0.1)
-                                  : product.stock <= 5
-                                      ? AppColors.yellow.withOpacity(0.1)
-                                      : Colors.grey.shade100,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                            child: Text(
-                              isOutOfStock
-                                  ? 'Habis'
-                                  : 'Stok: ${product.stock}',
-                              style: TextStyle(
-                                fontSize: 8,
-                                fontWeight: FontWeight.bold,
-                                color: isOutOfStock
-                                    ? AppColors.error
-                                    : product.stock <= 5
-                                        ? AppColors.yellow
-                                        : Colors.grey.shade700,
-                              ),
-                            ),
-                          ),
-                        ],
+                        ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(width: 10),
+
+                // Product price and add button
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      CurrencyFormatter.format(product.price),
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    if (!isOutOfStock)
+                      Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: const Icon(
+                          Icons.add,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),
