@@ -16,29 +16,23 @@ class CashierCubit extends Cubit<CashierState> {
 
     if (existingIndex >= 0) {
       final existingItem = state.cartItems[existingIndex];
-      // Check stock limit
-      if (existingItem.qty < product.stock) {
-        updatedCart[existingIndex] = TransactionDetailModel(
-          productId: existingItem.productId,
-          productName: existingItem.productName,
-          hpp: existingItem.hpp,
-          price: existingItem.price,
-          qty: existingItem.qty + 1,
-          total: existingItem.price * (existingItem.qty + 1),
-        );
-      }
+      updatedCart[existingIndex] = TransactionDetailModel(
+        productId: existingItem.productId,
+        productName: existingItem.productName,
+        hpp: existingItem.hpp,
+        price: existingItem.price,
+        qty: existingItem.qty + 1,
+        total: existingItem.price * (existingItem.qty + 1),
+      );
     } else {
-      // Check if stock is available
-      if (product.stock > 0) {
-        updatedCart.add(TransactionDetailModel(
-          productId: product.id!,
-          productName: product.name,
-          hpp: product.hpp,
-          price: product.price,
-          qty: 1,
-          total: product.price,
-        ));
-      }
+      updatedCart.add(TransactionDetailModel(
+        productId: product.id!,
+        productName: product.name,
+        hpp: product.hpp,
+        price: product.price,
+        qty: 1,
+        total: product.price,
+      ));
     }
 
     emit(state.copyWith(
@@ -57,7 +51,7 @@ class CashierCubit extends Cubit<CashierState> {
 
     if (newQty <= 0) {
       updatedCart.removeAt(index);
-    } else if (newQty <= maxStock) {
+    } else {
       updatedCart[index] = TransactionDetailModel(
         productId: currentItem.productId,
         productName: currentItem.productName,
