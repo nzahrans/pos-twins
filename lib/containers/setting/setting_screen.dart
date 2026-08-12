@@ -1,5 +1,11 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image_picker/image_picker.dart';
+import '../../cubit/settings/settings_cubit.dart';
+import '../../cubit/settings/settings_state.dart';
 import '../../utilities/themes.dart';
+import '../../env.dart';
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -10,9 +16,10 @@ class SettingScreen extends StatefulWidget {
 
 class _SettingScreenState extends State<SettingScreen> {
   // Store Profile Controllers
-  final _storeNameController = TextEditingController(text: 'Warung Twins');
-  final _storeAddressController = TextEditingController(text: 'Jl. Raya Kebon Jeruk No. 12, Jakarta');
-  final _storePhoneController = TextEditingController(text: '081234567890');
+  final _storeNameController = TextEditingController();
+  final _storeAddressController = TextEditingController();
+  final _storePhoneController = TextEditingController();
+  String? _logoPath;
   
   // Tax & Currency States
   bool _isTaxEnabled = true;
@@ -43,6 +50,25 @@ class _SettingScreenState extends State<SettingScreen> {
   };
 
   @override
+  void initState() {
+    super.initState();
+    // Load current state if already populated
+    final settingsState = context.read<SettingsCubit>().state;
+    _storeNameController.text = settingsState.storeName;
+    _storeAddressController.text = settingsState.storeAddress;
+    _storePhoneController.text = settingsState.storePhone;
+    _logoPath = settingsState.logoPath;
+    _isTaxEnabled = settingsState.isTaxEnabled;
+    _taxRate = settingsState.taxRate;
+    _currency = settingsState.currency;
+    _paymentMethods.clear();
+    _paymentMethods.addAll(settingsState.paymentMethods);
+    
+    // Fetch fresh settings from server
+    context.read<SettingsCubit>().loadSettings();
+  }
+
+  @override
   void dispose() {
     _storeNameController.dispose();
     _storeAddressController.dispose();
@@ -71,21 +97,57 @@ class _SettingScreenState extends State<SettingScreen> {
     }
   }
 
-  void _saveSettings() {
-    // Show success dialog/snackbar
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Row(
-          children: [
-            Icon(Icons.check_circle, color: Colors.white),
-            SizedBox(width: 8),
-            Text('Pengaturan berhasil disimpan!'),
-          ],
+  void _saveSettings() async {
+    final storeName = _storeNameController.text.trim();
+    final storeAddress = _storeAddressController.text.trim();
+    final storePhone = _storePhoneController.text.trim();
+    
+    if (storeName.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Nama toko tidak boleh kosong!'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
         ),
-        backgroundColor: AppColors.green,
-        behavior: SnackBarBehavior.floating,
-      ),
+      );
+      return;
+    }
+
+    final success = await context.read<SettingsCubit>().saveSettings(
+      storeName: storeName,
+      storeAddress: storeAddress,
+      storePhone: storePhone,
+      logoPath: _logoPath ?? '',
+      isTaxEnabled: _isTaxEnabled,
+      taxRate: _taxRate,
+      currency: _currency,
+      paymentMethods: Map<String, bool>.from(_paymentMethods),
     );
+
+    if (success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              Icon(Icons.check_circle, color: Colors.white),
+              SizedBox(width: 8),
+              Text('Pengaturan berhasil disimpan!'),
+            ],
+          ),
+          backgroundColor: AppColors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } else if (mounted) {
+      final errorMsg = context.read<SettingsCubit>().state.errorMessage ?? 'Gagal menyimpan pengaturan.';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(errorMsg),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   void _testPrint() {
@@ -194,66 +256,99 @@ class _SettingScreenState extends State<SettingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 4,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Pengaturan'),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: AppColors.primary,
-            unselectedLabelColor: AppColors.textLight,
-            indicatorColor: AppColors.primary,
-            indicatorWeight: 3,
-            labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-            tabs: [
-              Tab(icon: Icon(Icons.storefront), text: 'Profil Toko'),
-              Tab(icon: Icon(Icons.print), text: 'Printer'),
-              Tab(icon: Icon(Icons.payment), text: 'Pembayaran'),
-              Tab(icon: Icon(Icons.dns), text: 'Sistem & Backup'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          children: [
-            _buildStoreTab(),
-            _buildPrinterTab(),
-            _buildPaymentTab(),
-            _buildSystemTab(),
-          ],
-        ),
-        bottomNavigationBar: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.05),
-                blurRadius: 10,
-                offset: const Offset(0, -5),
+    return BlocConsumer<SettingsCubit, SettingsState>(
+      listener: (context, state) {
+        if (state.status == SettingsStatus.success) {
+          _storeNameController.text = state.storeName;
+          _storeAddressController.text = state.storeAddress;
+          _storePhoneController.text = state.storePhone;
+          setState(() {
+            _logoPath = state.logoPath;
+            _isTaxEnabled = state.isTaxEnabled;
+            _taxRate = state.taxRate;
+            _currency = state.currency;
+            _paymentMethods.clear();
+            _paymentMethods.addAll(state.paymentMethods);
+          });
+        }
+      },
+      builder: (context, state) {
+        if (state.status == SettingsStatus.loading && _storeNameController.text.isEmpty) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(),
+            ),
+          );
+        }
+
+        return DefaultTabController(
+          length: 4,
+          child: Scaffold(
+            appBar: AppBar(
+              title: const Text('Pengaturan'),
+              bottom: const TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelColor: AppColors.primary,
+                unselectedLabelColor: AppColors.textLight,
+                indicatorColor: AppColors.primary,
+                indicatorWeight: 3,
+                labelStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                tabs: [
+                  Tab(icon: Icon(Icons.storefront), text: 'Profil Toko'),
+                  Tab(icon: Icon(Icons.print), text: 'Printer'),
+                  Tab(icon: Icon(Icons.payment), text: 'Pembayaran'),
+                  Tab(icon: Icon(Icons.dns), text: 'Sistem & Backup'),
+                ],
               ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Kembali'),
-                ),
+            ),
+            body: TabBarView(
+              children: [
+                _buildStoreTab(),
+                _buildPrinterTab(),
+                _buildPaymentTab(),
+                _buildSystemTab(),
+              ],
+            ),
+            bottomNavigationBar: Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 10,
+                    offset: const Offset(0, -5),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _saveSettings,
-                  child: const Text('Simpan'),
-                ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Kembali'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: state.status == SettingsStatus.loading ? null : _saveSettings,
+                      child: state.status == SettingsStatus.loading
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                            )
+                          : const Text('Simpan'),
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -275,14 +370,19 @@ class _SettingScreenState extends State<SettingScreen> {
               padding: const EdgeInsets.all(16.0),
               child: Column(
                 children: [
-                  // Mock Logo Upload UI
+                  // Logo Upload UI
                   Center(
                     child: Stack(
                       children: [
                         CircleAvatar(
                           radius: 50,
                           backgroundColor: AppColors.primary.withOpacity(0.1),
-                          child: const Icon(Icons.store, size: 50, color: AppColors.primary),
+                          backgroundImage: _logoPath != null && _logoPath!.isNotEmpty
+                              ? NetworkImage('${Env.baseUrlImage}$_logoPath')
+                              : null,
+                          child: _logoPath == null || _logoPath!.isEmpty
+                              ? const Icon(Icons.store, size: 50, color: AppColors.primary)
+                              : null,
                         ),
                         Positioned(
                           bottom: 0,
@@ -292,13 +392,43 @@ class _SettingScreenState extends State<SettingScreen> {
                             backgroundColor: AppColors.primary,
                             child: IconButton(
                               icon: const Icon(Icons.camera_alt, size: 14, color: Colors.white),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Simulasi upload logo toko.'),
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
+                              onPressed: () async {
+                                try {
+                                  final picker = ImagePicker();
+                                  final image = await picker.pickImage(source: ImageSource.gallery);
+                                  if (image != null) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('Mengunggah logo toko...'),
+                                        behavior: SnackBarBehavior.floating,
+                                      ),
+                                    );
+                                    final file = File(image.path);
+                                    final path = await context.read<SettingsCubit>().uploadLogo(file);
+                                    if (path != null) {
+                                      setState(() {
+                                        _logoPath = path;
+                                      });
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(
+                                          content: Text('Logo berhasil diunggah!'),
+                                          backgroundColor: AppColors.green,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    } else {
+                                      throw Exception("Gagal mengunggah logo ke server.");
+                                    }
+                                  }
+                                } catch (e) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Error: $e'),
+                                      backgroundColor: AppColors.error,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
                               },
                             ),
                           ),

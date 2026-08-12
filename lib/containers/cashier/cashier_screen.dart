@@ -10,6 +10,8 @@ import '../../cubit/cashier/cashier_cubit.dart';
 import '../../cubit/cashier/cashier_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../dashboard/app_drawer.dart';
+import '../../cubit/settings/settings_cubit.dart';
+import '../../cubit/settings/settings_state.dart';
 
 class CashierScreen extends StatefulWidget {
   const CashierScreen({super.key});
@@ -714,6 +716,14 @@ class _CartPanelState extends State<CartPanel> {
       },
       child: BlocBuilder<CashierCubit, CashierState>(
         builder: (context, state) {
+          final settings = context.watch<SettingsCubit>().state;
+          final isTaxEnabled = settings.isTaxEnabled;
+          final taxRate = settings.taxRate;
+          
+          final double netAmount = state.subtotal - state.discount;
+          final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
+          final double finalTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+
           if (state.cartItems.isEmpty) {
             return const Center(
               child: Column(
@@ -886,6 +896,19 @@ class _CartPanelState extends State<CartPanel> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      if (isTaxEnabled) ...[
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('PPN (${taxRate.toStringAsFixed(0)}%)', style: const TextStyle(color: AppColors.textLight)),
+                            Text(
+                              CurrencyFormatter.format(taxAmount),
+                              style: const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       const Divider(),
                       const SizedBox(height: 8),
 
@@ -898,7 +921,7 @@ class _CartPanelState extends State<CartPanel> {
                             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                           ),
                           Text(
-                            CurrencyFormatter.format(state.total),
+                            CurrencyFormatter.format(finalTotal),
                             style: const TextStyle(
                               fontWeight: FontWeight.w900,
                               fontSize: 20,
@@ -947,6 +970,35 @@ class _CartPanelState extends State<CartPanel> {
   void _showCheckoutDialog(BuildContext context, CashierState cashierState) {
     final TextEditingController cashController = TextEditingController();
     double currentPaid = 0;
+    
+    // Get settings and calculate tax-adjusted total
+    final settingsState = context.read<SettingsCubit>().state;
+    final isTaxEnabled = settingsState.isTaxEnabled;
+    final taxRate = settingsState.taxRate;
+    
+    final double netAmount = cashierState.subtotal - cashierState.discount;
+    final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
+    final double finalTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+
+    // Get active payment methods from SettingsState
+    final activeMethods = settingsState.paymentMethods;
+    final List<String> availableOptions = [];
+    if (activeMethods['cash'] ?? true) availableOptions.add('Tunai');
+    if (activeMethods['qris'] ?? false) availableOptions.add('QRIS');
+    if (activeMethods['transfer'] ?? false) availableOptions.add('Transfer');
+    if (activeMethods['debit'] ?? false) availableOptions.add('Debit');
+
+    // Fallback if none is selected
+    if (availableOptions.isEmpty) {
+      availableOptions.add('Tunai');
+    }
+
+    String selectedPaymentMethod = availableOptions.first;
+
+    // Set initial paid amount if first method is cashless
+    if (selectedPaymentMethod != 'Tunai') {
+      currentPaid = finalTotal;
+    }
 
     showModalBottomSheet(
       context: context,
@@ -958,8 +1010,8 @@ class _CartPanelState extends State<CartPanel> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final double change = currentPaid - cashierState.total;
-            final bool isSufficient = currentPaid >= cashierState.total;
+            final double change = currentPaid - finalTotal;
+            final bool isSufficient = currentPaid >= finalTotal;
 
             return Padding(
               padding: EdgeInsets.only(
@@ -995,7 +1047,7 @@ class _CartPanelState extends State<CartPanel> {
                           style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
                         ),
                         Text(
-                          CurrencyFormatter.format(cashierState.total),
+                          CurrencyFormatter.format(finalTotal),
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
@@ -1007,88 +1059,150 @@ class _CartPanelState extends State<CartPanel> {
                   ),
                   const SizedBox(height: 20),
 
-                  // Input Cash
-                  const Text('Diterima (Cash):', style: TextStyle(fontWeight: FontWeight.w600)),
+                  // Payment Method Selectors
+                  const Text('Metode Pembayaran:', style: TextStyle(fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
-                  TextField(
-                    controller: cashController,
-                    keyboardType: TextInputType.number,
-                    autofocus: true,
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                    decoration: InputDecoration(
-                      prefixText: 'Rp ',
-                      hintText: 'Masukkan nominal tunai...',
-                      suffixIcon: IconButton(
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          cashController.clear();
-                          setModalState(() {
-                            currentPaid = 0;
-                          });
-                        },
-                      ),
-                    ),
-                    onChanged: (val) {
-                      setModalState(() {
-                        currentPaid = double.tryParse(val) ?? 0.0;
-                      });
-                    },
-                  ),
-                  const SizedBox(height: 12),
-
-                  // Quick cash buttons
                   Wrap(
                     spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      // Uang pas
-                      _buildQuickCashButton(
-                        label: 'Uang Pas',
-                        amount: cashierState.total,
-                        onPressed: () {
-                          cashController.text = cashierState.total.toStringAsFixed(0);
-                          setModalState(() {
-                            currentPaid = cashierState.total;
-                          });
-                        },
-                      ),
-                      // Nominal templates
-                      ...[10000, 20000, 50000, 100000].map((nominal) {
-                        if (nominal < cashierState.total) return const SizedBox.shrink();
-                        return _buildQuickCashButton(
-                          label: CurrencyFormatter.formatInt(nominal),
-                          amount: nominal.toDouble(),
-                          onPressed: () {
-                            cashController.text = nominal.toString();
+                    children: availableOptions.map((method) {
+                      final isSelected = selectedPaymentMethod == method;
+                      return ChoiceChip(
+                        label: Text(method),
+                        selected: isSelected,
+                        selectedColor: AppColors.primary,
+                        backgroundColor: Colors.grey.shade100,
+                        labelStyle: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          color: isSelected ? Colors.white : AppColors.textDark,
+                        ),
+                        onSelected: (bool selected) {
+                          if (selected) {
                             setModalState(() {
-                              currentPaid = nominal.toDouble();
+                              selectedPaymentMethod = method;
+                              // If payment method is cashless, auto-fill paid amount = total
+                              if (method != 'Tunai') {
+                                currentPaid = finalTotal;
+                                cashController.text = finalTotal.toStringAsFixed(0);
+                              } else {
+                                currentPaid = 0;
+                                cashController.clear();
+                              }
+                            });
+                          }
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 20),
+
+                  if (selectedPaymentMethod == 'Tunai') ...[
+                    // Input Cash
+                    const Text('Diterima (Cash):', style: TextStyle(fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 8),
+                    TextField(
+                      controller: cashController,
+                      keyboardType: TextInputType.number,
+                      autofocus: true,
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+                      decoration: InputDecoration(
+                        prefixText: 'Rp ',
+                        hintText: 'Masukkan nominal tunai...',
+                        suffixIcon: IconButton(
+                          icon: const Icon(Icons.clear),
+                          onPressed: () {
+                            cashController.clear();
+                            setModalState(() {
+                              currentPaid = 0;
                             });
                           },
-                        );
-                      }),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
-
-                  // Change info block
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text(
-                        'Kembalian:',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                      ),
-                      Text(
-                        isSufficient ? CurrencyFormatter.format(change) : 'Belum Cukup',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: isSufficient ? AppColors.green : AppColors.error,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 24),
+                      onChanged: (val) {
+                        setModalState(() {
+                          currentPaid = double.tryParse(val) ?? 0.0;
+                        });
+                      },
+                    ),
+                    const SizedBox(height: 12),
+
+                    // Quick cash buttons
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        // Uang pas
+                        _buildQuickCashButton(
+                          label: 'Uang Pas',
+                          amount: finalTotal,
+                          onPressed: () {
+                            cashController.text = finalTotal.toStringAsFixed(0);
+                            setModalState(() {
+                              currentPaid = finalTotal;
+                            });
+                          },
+                        ),
+                        // Nominal templates
+                        ...[10000, 20000, 50000, 100000].map((nominal) {
+                          if (nominal < finalTotal) return const SizedBox.shrink();
+                          return _buildQuickCashButton(
+                            label: CurrencyFormatter.formatInt(nominal),
+                            amount: nominal.toDouble(),
+                            onPressed: () {
+                              cashController.text = nominal.toString();
+                              setModalState(() {
+                                currentPaid = nominal.toDouble();
+                              });
+                            },
+                          );
+                        }),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                    
+                    // Change info block
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Kembalian:',
+                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                        ),
+                        Text(
+                          isSufficient ? CurrencyFormatter.format(change) : 'Belum Cukup',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                            color: isSufficient ? AppColors.green : AppColors.error,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                  ] else ...[
+                    // For cashless methods
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: AppColors.green.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppColors.green.withOpacity(0.1)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.check_circle_outline, color: AppColors.green),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              'Pembayaran via $selectedPaymentMethod sebesar ${CurrencyFormatter.format(finalTotal)} akan langsung tercatat lunas.',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textDark),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ],
 
                   // Submit transaction button
                   SizedBox(
@@ -1102,7 +1216,11 @@ class _CartPanelState extends State<CartPanel> {
                           ? () {
                               Navigator.pop(context); // close bottom sheet
                               context.read<CashierCubit>().setPaidAmount(currentPaid);
-                              context.read<CashierCubit>().checkout('Tunai');
+                              context.read<CashierCubit>().checkout(
+                                selectedPaymentMethod,
+                                taxRate: taxRate,
+                                isTaxEnabled: isTaxEnabled,
+                              );
                             }
                           : null,
                       child: const Text('Selesaikan Transaksi'),

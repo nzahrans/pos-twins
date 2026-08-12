@@ -12,6 +12,7 @@ import 'containers/report/report_screen.dart';
 import 'containers/transaction_history/transaction_history_screen.dart';
 import 'containers/transaction_history/transaction_detail_screen.dart';
 import 'containers/setting/setting_screen.dart';
+import 'cubit/settings/settings_cubit.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +37,9 @@ class MyApp extends StatelessWidget {
         ),
         BlocProvider<ReportCubit>(
           create: (context) => ReportCubit()..loadReports(),
+        ),
+        BlocProvider<SettingsCubit>(
+          create: (context) => SettingsCubit()..loadSettings(),
         ),
       ],
       child: MaterialApp(

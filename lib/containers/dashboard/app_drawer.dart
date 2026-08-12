@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../cubit/settings/settings_cubit.dart';
+import '../../cubit/settings/settings_state.dart';
 import '../../utilities/themes.dart';
 
 class AppDrawer extends StatelessWidget {
@@ -56,11 +59,11 @@ class AppDrawer extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 16),
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      const Text(
                         'posTWINS',
                         style: TextStyle(
                           fontSize: 20,
@@ -69,10 +72,10 @@ class AppDrawer extends StatelessWidget {
                           letterSpacing: 0.5,
                         ),
                       ),
-                      SizedBox(height: 4),
+                      const SizedBox(height: 4),
                       Text(
-                        'Warung Twins',
-                        style: TextStyle(
+                        context.watch<SettingsCubit>().state.storeName,
+                        style: const TextStyle(
                           fontSize: 13,
                           color: Colors.white70,
                           fontWeight: FontWeight.w500,
