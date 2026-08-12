@@ -3,12 +3,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
-import '../../services/reports_provider.dart';
-import '../../models/transaction_model.dart';
-import '../../models/transaction_detail_model.dart';
 import '../../cubit/report/report_cubit.dart';
 import '../../cubit/report/report_state.dart';
-import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../dashboard/app_drawer.dart';
 
 class ReportScreen extends StatefulWidget {
@@ -177,13 +173,26 @@ class _ReportScreenState extends State<ReportScreen> {
                           _buildBestSellers(state.bestSellers),
                           const SizedBox(height: 24),
 
-                          // Transaction History
-                          const Text(
-                            'Riwayat Transaksi',
-                            style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.textDark),
+                          // Tombol ke Riwayat Transaksi
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(vertical: 16),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              onPressed: () {
+                                Navigator.pushNamed(context, '/transactions');
+                              },
+                              icon: const Icon(Icons.receipt_long),
+                              label: const Text(
+                                'Lihat Riwayat Transaksi',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                              ),
+                            ),
                           ),
-                          const SizedBox(height: 12),
-                          _buildTransactionHistory(state.transactions),
                         ],
                       ),
                     ),
@@ -374,203 +383,6 @@ class _ReportScreenState extends State<ReportScreen> {
           ],
         ),
       ),
-    );
-  }
-
-  Widget _buildTransactionHistory(List<TransactionModel> transactions) {
-    if (transactions.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32.0),
-          child: Text('Tidak ada riwayat transaksi.', style: TextStyle(color: Colors.grey)),
-        ),
-      );
-    }
-
-    final timeFormat = DateFormat('HH:mm');
-
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: transactions.length,
-      itemBuilder: (context, index) {
-        final trx = transactions[index];
-
-        return Card(
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 8),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: Colors.grey.shade200),
-          ),
-          child: ListTile(
-            title: Text(
-              trx.invoiceNo,
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-            ),
-            subtitle: Text(
-              '${timeFormat.format(trx.createdAt)} • Tunai • Kembalian: ${CurrencyFormatter.format(trx.changeAmount)}',
-              style: const TextStyle(fontSize: 11),
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  CurrencyFormatter.format(trx.total),
-                  style: const TextStyle(fontWeight: FontWeight.w900, color: AppColors.primary, fontSize: 14),
-                ),
-                const SizedBox(width: 8),
-                const Icon(Icons.chevron_right, color: Colors.grey),
-              ],
-            ),
-            onTap: () {
-              _showInvoiceDetailsDialog(context, trx);
-            },
-          ),
-        );
-      },
-    );
-  }
-
-  void _showInvoiceDetailsDialog(BuildContext context, TransactionModel trx) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return FutureBuilder<List<TransactionDetailModel>?>(
-          future: ReportsProvider.getTransactionDetails(trx.id!),
-          builder: (context, snapshot) {
-            final details = snapshot.data ?? [];
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(trx.invoiceNo, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(
-                    DateFormat('dd MMM yyyy HH:mm').format(trx.createdAt),
-                    style: const TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                ],
-              ),
-              content: SizedBox(
-                width: double.maxFinite,
-                child: snapshot.connectionState == ConnectionState.waiting
-                    ? const Center(child: CircularProgressIndicator())
-                    : snapshot.hasError
-                        ? Text('Gagal memuat detail: ${snapshot.error}')
-                        : Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Divider(),
-                              const Text('Daftar Belanja:', style: TextStyle(fontWeight: FontWeight.bold)),
-                              const SizedBox(height: 8),
-                              Flexible(
-                                child: ListView.builder(
-                                  shrinkWrap: true,
-                                  itemCount: details.length,
-                                  itemBuilder: (context, index) {
-                                    final item = details[index];
-                                    return Padding(
-                                      padding: const EdgeInsets.symmetric(vertical: 4),
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
-                                              '${item.productName} (x${item.qty})',
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                          Text(CurrencyFormatter.format(item.total)),
-                                        ],
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              const Divider(),
-                              const SizedBox(height: 8),
-                              _buildPopupDetailRow('Subtotal', CurrencyFormatter.format(trx.subtotal)),
-                              if (trx.discount > 0)
-                                _buildPopupDetailRow('Diskon', '- ${CurrencyFormatter.format(trx.discount)}'),
-                              _buildPopupDetailRow(
-                                'TOTAL',
-                                CurrencyFormatter.format(trx.total),
-                                isBold: true,
-                              ),
-                              const SizedBox(height: 8),
-                              _buildPopupDetailRow('Bayar (Tunai)', CurrencyFormatter.format(trx.paidAmount)),
-                              _buildPopupDetailRow('Kembalian', CurrencyFormatter.format(trx.changeAmount)),
-                            ],
-                          ),
-              ),
-              actions: [
-                // Refund / Delete invoice button
-                TextButton(
-                  style: TextButton.styleFrom(foregroundColor: AppColors.error),
-                  onPressed: () {
-                    Navigator.pop(context); // close details popup
-                    _showCancelTransactionConfirmDialog(context, trx);
-                  },
-                  child: const Text('Batalkan Transaksi (Refund)'),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Tutup'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildPopupDetailRow(String label, String value, {bool isBold = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(label, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-          Text(value, style: TextStyle(fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-        ],
-      ),
-    );
-  }
-
-  void _showCancelTransactionConfirmDialog(BuildContext context, TransactionModel trx) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          backgroundColor: Colors.white,
-          title: const Text('Batalkan Transaksi'),
-          content: Text(
-            'Apakah Anda yakin ingin membatalkan transaksi "${trx.invoiceNo}"?\n\n'
-            'Tindakan ini akan mengembalikan stok produk yang dibeli ke persediaan asal, '
-            'dan menghapus data ini dari laporan keuangan.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Batal'),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
-              onPressed: () {
-                context.read<ReportCubit>().deleteInvoice(trx.id!, _startDate, _endDate);
-                // Also reload dashboard
-                context.read<DashboardCubit>().loadDashboard();
-                Navigator.pop(context);
-              },
-              child: const Text('Batalkan Transaksi'),
-            ),
-          ],
-        );
-      },
     );
   }
 }

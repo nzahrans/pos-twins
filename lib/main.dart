@@ -9,6 +9,8 @@ import 'containers/dashboard/dashboard_screen.dart';
 import 'containers/cashier/cashier_screen.dart';
 import 'containers/stock/stock_screen.dart';
 import 'containers/report/report_screen.dart';
+import 'containers/transaction_history/transaction_history_screen.dart';
+import 'containers/transaction_history/transaction_detail_screen.dart';
 import 'containers/setting/setting_screen.dart';
 
 void main() {
@@ -44,6 +46,8 @@ class MyApp extends StatelessWidget {
         routes: {
           '/': (context) => const DashboardScreen(),
           '/cashier': (context) => const CashierScreen(),
+          '/transactions': (context) => const TransactionHistoryScreen(),
+          '/transaction-detail': (context) => const TransactionDetailScreen(),
           '/stock': (context) => const StockScreen(),
           '/report': (context) => const ReportScreen(),
           '/settings': (context) => const SettingScreen(),

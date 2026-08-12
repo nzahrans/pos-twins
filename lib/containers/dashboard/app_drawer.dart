@@ -106,6 +106,13 @@ class AppDrawer extends StatelessWidget {
                 ),
                 _buildDrawerItem(
                   context: context,
+                  icon: Icons.receipt_long_outlined,
+                  activeIcon: Icons.receipt_long,
+                  title: 'Riwayat Transaksi',
+                  route: '/transactions',
+                ),
+                _buildDrawerItem(
+                  context: context,
                   icon: Icons.inventory_2_outlined,
                   activeIcon: Icons.inventory_2,
                   title: 'Stok Barang',
