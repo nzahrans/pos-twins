@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../../core/theme/app_theme.dart';
@@ -47,8 +48,21 @@ class _DashboardPageState extends State<DashboardPage> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh, color: AppColors.textDark),
-            onPressed: () => context.read<DashboardCubit>().loadDashboard(),
+            icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+            onPressed: () {
+              final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+              if (isPortrait) {
+                SystemChrome.setPreferredOrientations([
+                  DeviceOrientation.landscapeLeft,
+                  DeviceOrientation.landscapeRight,
+                ]);
+              } else {
+                SystemChrome.setPreferredOrientations([
+                  DeviceOrientation.portraitUp,
+                  DeviceOrientation.portraitDown,
+                ]);
+              }
+            },
           ),
           IconButton(
             icon: const Icon(Icons.settings, color: AppColors.textDark),
@@ -218,7 +232,7 @@ class _DashboardPageState extends State<DashboardPage> {
                                   style: const TextStyle(fontWeight: FontWeight.bold),
                                 ),
                                 subtitle: Text(
-                                  'Sisa Stok: ${product.stock} pcs',
+                                  'Sisa Stok: ${product.stock} ${product.unit}',
                                   style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w500),
                                 ),
                                 trailing: ElevatedButton(
@@ -313,14 +327,18 @@ class _DashboardPageState extends State<DashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textLight,
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: AppColors.textLight,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
+              const SizedBox(width: 4),
               Icon(icon, color: color, size: 20),
             ],
           ),
@@ -351,7 +369,9 @@ class _DashboardPageState extends State<DashboardPage> {
       onTap: () {
         Navigator.pushNamed(context, route).then((_) {
           // Refresh when returning to dashboard
-          context.read<DashboardCubit>().loadDashboard();
+          if (context.mounted) {
+            context.read<DashboardCubit>().loadDashboard();
+          }
         });
       },
       borderRadius: BorderRadius.circular(16),
