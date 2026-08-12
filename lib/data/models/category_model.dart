@@ -16,7 +16,11 @@ class CategoryModel {
 
   factory CategoryModel.fromMap(Map<String, dynamic> map) {
     return CategoryModel(
-      id: map['id'] as int?,
+      id: map['id'] is int
+          ? map['id'] as int
+          : map['id'] == null
+              ? null
+              : int.tryParse(map['id'].toString()),
       name: map['name'] as String,
     );
   }

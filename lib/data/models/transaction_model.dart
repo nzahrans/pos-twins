@@ -37,13 +37,37 @@ class TransactionModel {
 
   factory TransactionModel.fromMap(Map<String, dynamic> map) {
     return TransactionModel(
-      id: map['id'] as int?,
+      id: map['id'] is int
+          ? map['id'] as int
+          : map['id'] == null
+              ? null
+              : int.tryParse(map['id'].toString()),
       invoiceNo: map['invoice_no'] as String,
-      subtotal: (map['subtotal'] as num).toDouble(),
-      discount: (map['discount'] as num).toDouble(),
-      total: (map['total'] as num).toDouble(),
-      paidAmount: (map['paid_amount'] as num).toDouble(),
-      changeAmount: (map['change_amount'] as num).toDouble(),
+      subtotal: map['subtotal'] is num
+          ? (map['subtotal'] as num).toDouble()
+          : map['subtotal'] == null
+              ? 0.0
+              : double.tryParse(map['subtotal'].toString()) ?? 0.0,
+      discount: map['discount'] is num
+          ? (map['discount'] as num).toDouble()
+          : map['discount'] == null
+              ? 0.0
+              : double.tryParse(map['discount'].toString()) ?? 0.0,
+      total: map['total'] is num
+          ? (map['total'] as num).toDouble()
+          : map['total'] == null
+              ? 0.0
+              : double.tryParse(map['total'].toString()) ?? 0.0,
+      paidAmount: map['paid_amount'] is num
+          ? (map['paid_amount'] as num).toDouble()
+          : map['paid_amount'] == null
+              ? 0.0
+              : double.tryParse(map['paid_amount'].toString()) ?? 0.0,
+      changeAmount: map['change_amount'] is num
+          ? (map['change_amount'] as num).toDouble()
+          : map['change_amount'] == null
+              ? 0.0
+              : double.tryParse(map['change_amount'].toString()) ?? 0.0,
       paymentMethod: map['payment_method'] as String,
       createdAt: DateTime.parse(map['created_at'] as String),
     );
