@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'core/theme/app_theme.dart';
-import 'logic/product/product_cubit.dart';
-import 'logic/cashier/cashier_cubit.dart';
-import 'logic/dashboard/dashboard_cubit.dart';
-import 'logic/report/report_cubit.dart';
-import 'presentation/pages/dashboard_page.dart';
-import 'presentation/pages/cashier_page.dart';
-import 'presentation/pages/stock_page.dart';
-import 'presentation/pages/report_page.dart';
-import 'presentation/pages/settings_page.dart';
+import 'utilities/themes.dart';
+import 'cubit/product/product_cubit.dart';
+import 'cubit/cashier/cashier_cubit.dart';
+import 'cubit/dashboard/dashboard_cubit.dart';
+import 'cubit/report/report_cubit.dart';
+import 'containers/dashboard/dashboard_screen.dart';
+import 'containers/cashier/cashier_screen.dart';
+import 'containers/stock/stock_screen.dart';
+import 'containers/report/report_screen.dart';
+import 'containers/setting/setting_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,11 +42,11 @@ class MyApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         initialRoute: '/',
         routes: {
-          '/': (context) => const DashboardPage(),
-          '/cashier': (context) => const CashierPage(),
-          '/stock': (context) => const StockPage(),
-          '/report': (context) => const ReportPage(),
-          '/settings': (context) => const SettingsPage(),
+          '/': (context) => const DashboardScreen(),
+          '/cashier': (context) => const CashierScreen(),
+          '/stock': (context) => const StockScreen(),
+          '/report': (context) => const ReportScreen(),
+          '/settings': (context) => const SettingScreen(),
         },
       ),
     );

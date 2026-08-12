@@ -1,5 +1,5 @@
-import '../../data/models/category_model.dart';
-import '../../data/models/product_model.dart';
+import '../../models/category_model.dart';
+import '../../models/product_model.dart';
 
 abstract class ProductState {}
 

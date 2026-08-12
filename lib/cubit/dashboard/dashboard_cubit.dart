@@ -1,6 +1,6 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../services/dashboard_provider.dart';
-import '../../data/models/product_model.dart';
+import '../../models/product_model.dart';
 import 'dashboard_state.dart';
 
 class DashboardCubit extends Cubit<DashboardState> {

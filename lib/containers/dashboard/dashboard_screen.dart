@@ -2,19 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:fl_chart/fl_chart.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/currency_formatter.dart';
-import '../../logic/dashboard/dashboard_cubit.dart';
-import '../../logic/dashboard/dashboard_state.dart';
+import '../../utilities/themes.dart';
+import '../../utilities/currency_format.dart';
+import '../../cubit/dashboard/dashboard_cubit.dart';
+import '../../cubit/dashboard/dashboard_state.dart';
 
-class DashboardPage extends StatefulWidget {
-  const DashboardPage({super.key});
+class DashboardScreen extends StatefulWidget {
+  const DashboardScreen({super.key});
 
   @override
-  State<DashboardPage> createState() => _DashboardPageState();
+  State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardPageState extends State<DashboardPage> {
+class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();

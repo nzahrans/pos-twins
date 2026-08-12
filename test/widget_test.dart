@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pos_twins/core/utils/currency_formatter.dart';
-import 'package:pos_twins/data/models/product_model.dart';
-import 'package:pos_twins/data/models/category_model.dart';
+import 'package:pos_twins/utilities/currency_format.dart';
+import 'package:pos_twins/models/product_model.dart';
+import 'package:pos_twins/models/category_model.dart';
 
 void main() {
   group('Currency Formatter Tests', () {

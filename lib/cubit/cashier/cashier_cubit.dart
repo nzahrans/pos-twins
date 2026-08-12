@@ -1,9 +1,9 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../services/transactions_provider.dart';
-import '../../data/models/product_model.dart';
-import '../../data/models/transaction_model.dart';
-import '../../data/models/transaction_detail_model.dart';
+import '../../models/product_model.dart';
+import '../../models/transaction_model.dart';
+import '../../models/transaction_detail_model.dart';
 import 'cashier_state.dart';
 
 class CashierCubit extends Cubit<CashierState> {

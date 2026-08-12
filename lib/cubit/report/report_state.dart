@@ -1,4 +1,4 @@
-import '../../data/models/transaction_model.dart';
+import '../../models/transaction_model.dart';
 
 abstract class ReportState {}
 

@@ -1,4 +1,4 @@
-import '../../data/models/transaction_detail_model.dart';
+import '../../models/transaction_detail_model.dart';
 
 enum CashierStatus { initial, loading, success, error }
 

@@ -1,21 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/currency_formatter.dart';
-import '../../data/models/category_model.dart';
-import '../../data/models/product_model.dart';
-import '../../logic/product/product_cubit.dart';
-import '../../logic/product/product_state.dart';
-import '../../logic/dashboard/dashboard_cubit.dart';
+import '../../utilities/themes.dart';
+import '../../utilities/currency_format.dart';
+import '../../models/category_model.dart';
+import '../../models/product_model.dart';
+import '../../cubit/product/product_cubit.dart';
+import '../../cubit/product/product_state.dart';
+import '../../cubit/dashboard/dashboard_cubit.dart';
 
-class StockPage extends StatefulWidget {
-  const StockPage({super.key});
+class StockScreen extends StatefulWidget {
+  const StockScreen({super.key});
 
   @override
-  State<StockPage> createState() => _StockPageState();
+  State<StockScreen> createState() => _StockScreenState();
 }
 
-class _StockPageState extends State<StockPage> {
+class _StockScreenState extends State<StockScreen> {
   final TextEditingController _categoryNameController = TextEditingController();
 
   @override

@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import '../../data/models/category_model.dart';
+import '../models/category_model.dart';
 import 'config.dart';
 
 class CategoriesProvider {

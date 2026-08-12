@@ -1,7 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../services/reports_provider.dart';
 import '../../services/transactions_provider.dart';
-import '../../data/models/transaction_model.dart';
+import '../../models/transaction_model.dart';
 import 'report_state.dart';
 
 class ReportCubit extends Cubit<ReportState> {

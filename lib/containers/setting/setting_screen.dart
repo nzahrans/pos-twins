@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../core/theme/app_theme.dart';
+import '../../utilities/themes.dart';
 
-class SettingsPage extends StatefulWidget {
-  const SettingsPage({super.key});
+class SettingScreen extends StatefulWidget {
+  const SettingScreen({super.key});
 
   @override
-  State<SettingsPage> createState() => _SettingsPageState();
+  State<SettingScreen> createState() => _SettingScreenState();
 }
 
-class _SettingsPageState extends State<SettingsPage> {
+class _SettingScreenState extends State<SettingScreen> {
   // Store Profile Controllers
   final _storeNameController = TextEditingController(text: 'Warung Twins');
   final _storeAddressController = TextEditingController(text: 'Jl. Raya Kebon Jeruk No. 12, Jakarta');

@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/currency_formatter.dart';
+import '../../utilities/themes.dart';
+import '../../utilities/currency_format.dart';
 import '../../services/reports_provider.dart';
-import '../../data/models/transaction_model.dart';
-import '../../data/models/transaction_detail_model.dart';
-import '../../logic/report/report_cubit.dart';
-import '../../logic/report/report_state.dart';
-import '../../logic/dashboard/dashboard_cubit.dart';
+import '../../models/transaction_model.dart';
+import '../../models/transaction_detail_model.dart';
+import '../../cubit/report/report_cubit.dart';
+import '../../cubit/report/report_state.dart';
+import '../../cubit/dashboard/dashboard_cubit.dart';
 
-class ReportPage extends StatefulWidget {
-  const ReportPage({super.key});
+class ReportScreen extends StatefulWidget {
+  const ReportScreen({super.key});
 
   @override
-  State<ReportPage> createState() => _ReportPageState();
+  State<ReportScreen> createState() => _ReportScreenState();
 }
 
-class _ReportPageState extends State<ReportPage> {
+class _ReportScreenState extends State<ReportScreen> {
   String _activeFilter = 'today';
   DateTime _startDate = DateTime.now();
   DateTime _endDate = DateTime.now();

@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../core/theme/app_theme.dart';
-import '../../core/utils/currency_formatter.dart';
-import '../../data/models/product_model.dart';
-import '../../data/models/category_model.dart';
-import '../../logic/product/product_cubit.dart';
-import '../../logic/product/product_state.dart';
-import '../../logic/cashier/cashier_cubit.dart';
-import '../../logic/cashier/cashier_state.dart';
-import '../../logic/dashboard/dashboard_cubit.dart';
+import '../../utilities/themes.dart';
+import '../../utilities/currency_format.dart';
+import '../../models/product_model.dart';
+import '../../models/category_model.dart';
+import '../../cubit/product/product_cubit.dart';
+import '../../cubit/product/product_state.dart';
+import '../../cubit/cashier/cashier_cubit.dart';
+import '../../cubit/cashier/cashier_state.dart';
+import '../../cubit/dashboard/dashboard_cubit.dart';
 
-class CashierPage extends StatefulWidget {
-  const CashierPage({super.key});
+class CashierScreen extends StatefulWidget {
+  const CashierScreen({super.key});
 
   @override
-  State<CashierPage> createState() => _CashierPageState();
+  State<CashierScreen> createState() => _CashierScreenState();
 }
 
-class _CashierPageState extends State<CashierPage> with SingleTickerProviderStateMixin {
+class _CashierScreenState extends State<CashierScreen> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String _searchQuery = '';
   int? _selectedCategoryId;

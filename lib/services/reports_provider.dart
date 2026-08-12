@@ -1,5 +1,5 @@
 import 'package:dio/dio.dart';
-import '../../data/models/transaction_detail_model.dart';
+import '../models/transaction_detail_model.dart';
 import 'config.dart';
 
 class ReportsProvider {

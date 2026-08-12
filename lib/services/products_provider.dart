@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
-import '../../data/models/product_model.dart';
+import '../models/product_model.dart';
 import 'config.dart';
 
 class ProductsProvider {
