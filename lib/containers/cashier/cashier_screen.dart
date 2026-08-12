@@ -9,6 +9,7 @@ import '../../cubit/product/product_state.dart';
 import '../../cubit/cashier/cashier_cubit.dart';
 import '../../cubit/cashier/cashier_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
+import '../dashboard/app_drawer.dart';
 
 class CashierScreen extends StatefulWidget {
   const CashierScreen({super.key});
@@ -43,6 +44,7 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
     final bool isTablet = screenWidth >= 750;
 
     return Scaffold(
+      drawer: const AppDrawer(currentRoute: '/cashier'),
       appBar: AppBar(
         title: const Text('Kasir posTWINS'),
         bottom: !isTablet

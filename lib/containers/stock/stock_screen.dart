@@ -7,6 +7,7 @@ import '../../models/product_model.dart';
 import '../../cubit/product/product_cubit.dart';
 import '../../cubit/product/product_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
+import '../dashboard/app_drawer.dart';
 
 class StockScreen extends StatefulWidget {
   const StockScreen({super.key});
@@ -35,6 +36,7 @@ class _StockScreenState extends State<StockScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
+        drawer: const AppDrawer(currentRoute: '/stock'),
         appBar: AppBar(
           title: const Text('Manajemen Barang & Stok'),
           bottom: const TabBar(

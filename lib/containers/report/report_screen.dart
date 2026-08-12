@@ -9,6 +9,7 @@ import '../../models/transaction_detail_model.dart';
 import '../../cubit/report/report_cubit.dart';
 import '../../cubit/report/report_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
+import '../dashboard/app_drawer.dart';
 
 class ReportScreen extends StatefulWidget {
   const ReportScreen({super.key});
@@ -101,6 +102,7 @@ class _ReportScreenState extends State<ReportScreen> {
     final dateFormat = DateFormat('dd MMM yyyy');
 
     return Scaffold(
+      drawer: const AppDrawer(currentRoute: '/report'),
       appBar: AppBar(
         title: const Text('Laporan Penjualan'),
       ),

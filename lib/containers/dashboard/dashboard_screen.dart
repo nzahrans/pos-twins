@@ -6,6 +6,7 @@ import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../cubit/dashboard/dashboard_state.dart';
+import 'app_drawer.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -25,6 +26,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      drawer: const AppDrawer(currentRoute: '/'),
       appBar: AppBar(
         title: Row(
           children: [
@@ -63,10 +65,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ]);
               }
             },
-          ),
-          IconButton(
-            icon: const Icon(Icons.settings, color: AppColors.textDark),
-            onPressed: () => Navigator.pushNamed(context, '/settings'),
           ),
         ],
       ),
@@ -252,47 +250,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         const SizedBox(height: 24),
                       ],
 
-                      // Navigation shortcuts
-                      const Text(
-                        'Navigasi Cepat',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.textDark,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      GridView.count(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        crossAxisCount: 3,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 1.1,
-                        children: [
-                          _buildShortcutTile(
-                            context: context,
-                            title: 'Mulai Kasir',
-                            icon: Icons.point_of_sale,
-                            color: AppColors.primary,
-                            route: '/cashier',
-                          ),
-                          _buildShortcutTile(
-                            context: context,
-                            title: 'Stok Barang',
-                            icon: Icons.inventory_2,
-                            color: AppColors.yellow,
-                            route: '/stock',
-                          ),
-                          _buildShortcutTile(
-                            context: context,
-                            title: 'Laporan',
-                            icon: Icons.analytics,
-                            color: AppColors.accent,
-                            route: '/report',
-                          ),
-                        ],
-                      ),
+
                     ],
                   ),
                 ),
@@ -358,52 +316,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  Widget _buildShortcutTile({
-    required BuildContext context,
-    required String title,
-    required IconData icon,
-    required Color color,
-    required String route,
-  }) {
-    return InkWell(
-      onTap: () {
-        Navigator.pushNamed(context, route).then((_) {
-          // Refresh when returning to dashboard
-          if (context.mounted) {
-            context.read<DashboardCubit>().loadDashboard();
-          }
-        });
-      },
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            CircleAvatar(
-              backgroundColor: color.withOpacity(0.1),
-              child: Icon(icon, color: color),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textDark,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 
   LineChartData _getChartData(List<Map<String, dynamic>> trend) {
     List<FlSpot> spots = [];
