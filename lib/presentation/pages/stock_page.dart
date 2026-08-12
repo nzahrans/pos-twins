@@ -131,7 +131,7 @@ class _StockPageState extends State<StockPage> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             subtitle: Text(
-              'Kategori: $categoryName • Stok: ${product.stock} pcs',
+              'Kategori: $categoryName • Stok: ${product.stock} ${product.unit}',
               style: TextStyle(
                 color: product.stock <= 5 ? AppColors.error : AppColors.textLight,
                 fontWeight: product.stock <= 5 ? FontWeight.bold : FontWeight.normal,
@@ -245,6 +245,7 @@ class _StockPageState extends State<StockPage> {
     final TextEditingController priceCtrl = TextEditingController(text: product?.price.toStringAsFixed(0) ?? '');
     final TextEditingController stockCtrl = TextEditingController(text: product?.stock.toString() ?? '');
     int? selectedCatId = product?.categoryId ?? (categories.isNotEmpty ? categories.first.id : null);
+    String selectedUnit = product?.unit ?? 'pcs';
 
     showDialog(
       context: context,
@@ -301,15 +302,47 @@ class _StockPageState extends State<StockPage> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      TextFormField(
-                        controller: stockCtrl,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Stok *'),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) return 'Harus diisi';
-                          if (int.tryParse(value) == null) return 'Angka tidak valid';
-                          return null;
-                        },
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              controller: stockCtrl,
+                              keyboardType: TextInputType.number,
+                              decoration: const InputDecoration(labelText: 'Stok *'),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) return 'Harus diisi';
+                                if (int.tryParse(value) == null) return 'Angka tidak valid';
+                                return null;
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              value: selectedUnit,
+                              decoration: const InputDecoration(labelText: 'Satuan'),
+                              items: const [
+                                DropdownMenuItem(value: 'pcs', child: Text('pcs')),
+                                DropdownMenuItem(value: 'kg', child: Text('kg')),
+                                DropdownMenuItem(value: 'gr', child: Text('gr')),
+                                DropdownMenuItem(value: 'liter', child: Text('liter')),
+                                DropdownMenuItem(value: 'ml', child: Text('ml')),
+                                DropdownMenuItem(value: 'box', child: Text('box')),
+                                DropdownMenuItem(value: 'pack', child: Text('pack')),
+                                DropdownMenuItem(value: 'sachet', child: Text('sachet')),
+                              ],
+                              onChanged: (val) {
+                                setState(() {
+                                  selectedUnit = val ?? 'pcs';
+                                });
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 12),
                       DropdownButtonFormField<int>(
@@ -348,6 +381,7 @@ class _StockPageState extends State<StockPage> {
                         stock: int.parse(stockCtrl.text),
                         categoryId: selectedCatId,
                         imagePath: product?.imagePath,
+                        unit: selectedUnit,
                       );
 
                       if (isEdit) {

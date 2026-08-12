@@ -361,7 +361,7 @@ class _ReportPageState extends State<ReportPage> {
                       child: Text('${index + 1}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
                     ),
                     title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('Terjual: $qty pcs'),
+                    subtitle: Text('Terjual: $qty'),
                     trailing: Text(
                       CurrencyFormatter.format(sales),
                       style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
