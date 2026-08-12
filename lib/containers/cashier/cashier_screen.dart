@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
@@ -46,6 +47,25 @@ class _CashierScreenState extends State<CashierScreen> {
           drawer: const AppDrawer(currentRoute: '/cashier'),
           appBar: AppBar(
             title: const Text('Kasir posTWINS'),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+                onPressed: () {
+                  final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+                  if (isPortrait) {
+                    SystemChrome.setPreferredOrientations([
+                      DeviceOrientation.landscapeLeft,
+                      DeviceOrientation.landscapeRight,
+                    ]);
+                  } else {
+                    SystemChrome.setPreferredOrientations([
+                      DeviceOrientation.portraitUp,
+                      DeviceOrientation.portraitDown,
+                    ]);
+                  }
+                },
+              ),
+            ],
           ),
           body: BlocListener<CashierCubit, CashierState>(
             listener: (context, state) {
@@ -663,6 +683,23 @@ class CartScreen extends StatelessWidget {
           title: const Text('Keranjang Belanja'),
           elevation: 0,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+              onPressed: () {
+                final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+                if (isPortrait) {
+                  SystemChrome.setPreferredOrientations([
+                    DeviceOrientation.landscapeLeft,
+                    DeviceOrientation.landscapeRight,
+                  ]);
+                } else {
+                  SystemChrome.setPreferredOrientations([
+                    DeviceOrientation.portraitUp,
+                    DeviceOrientation.portraitDown,
+                  ]);
+                }
+              },
+            ),
             IconButton(
               icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.error),
               onPressed: () {

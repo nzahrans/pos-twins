@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../utilities/themes.dart';
@@ -101,6 +102,25 @@ class _ReportScreenState extends State<ReportScreen> {
       drawer: const AppDrawer(currentRoute: '/report'),
       appBar: AppBar(
         title: const Text('Laporan Penjualan'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+            onPressed: () {
+              final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+              if (isPortrait) {
+                SystemChrome.setPreferredOrientations([
+                  DeviceOrientation.landscapeLeft,
+                  DeviceOrientation.landscapeRight,
+                ]);
+              } else {
+                SystemChrome.setPreferredOrientations([
+                  DeviceOrientation.portraitUp,
+                  DeviceOrientation.portraitDown,
+                ]);
+              }
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [

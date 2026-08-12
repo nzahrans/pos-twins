@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../cubit/settings/settings_cubit.dart';
@@ -286,6 +287,25 @@ class _SettingScreenState extends State<SettingScreen> {
           child: Scaffold(
             appBar: AppBar(
               title: const Text('Pengaturan'),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+                  onPressed: () {
+                    final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+                    if (isPortrait) {
+                      SystemChrome.setPreferredOrientations([
+                        DeviceOrientation.landscapeLeft,
+                        DeviceOrientation.landscapeRight,
+                      ]);
+                    } else {
+                      SystemChrome.setPreferredOrientations([
+                        DeviceOrientation.portraitUp,
+                        DeviceOrientation.portraitDown,
+                      ]);
+                    }
+                  },
+                ),
+              ],
               bottom: const TabBar(
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,

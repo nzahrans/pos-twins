@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
@@ -39,6 +40,25 @@ class _StockScreenState extends State<StockScreen> {
         drawer: const AppDrawer(currentRoute: '/stock'),
         appBar: AppBar(
           title: const Text('Manajemen Barang & Stok'),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+              onPressed: () {
+                final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+                if (isPortrait) {
+                  SystemChrome.setPreferredOrientations([
+                    DeviceOrientation.landscapeLeft,
+                    DeviceOrientation.landscapeRight,
+                  ]);
+                } else {
+                  SystemChrome.setPreferredOrientations([
+                    DeviceOrientation.portraitUp,
+                    DeviceOrientation.portraitDown,
+                  ]);
+                }
+              },
+            ),
+          ],
           bottom: const TabBar(
             indicatorColor: AppColors.primary,
             labelColor: AppColors.primary,
