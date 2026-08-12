@@ -18,129 +18,120 @@ class CashierScreen extends StatefulWidget {
   State<CashierScreen> createState() => _CashierScreenState();
 }
 
-class _CashierScreenState extends State<CashierScreen> with SingleTickerProviderStateMixin {
-  late TabController _tabController;
+class _CashierScreenState extends State<CashierScreen> {
   String _searchQuery = '';
   int? _selectedCategoryId;
   bool _showCategoriesFirst = true;
-  final TextEditingController _discountController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
     context.read<ProductCubit>().loadProducts();
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
-    _discountController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final double screenWidth = MediaQuery.of(context).size.width;
-    final bool isTablet = screenWidth >= 750;
+    return BlocBuilder<CashierCubit, CashierState>(
+      builder: (context, cashierState) {
+        final bool isLandscape = MediaQuery.of(context).orientation == Orientation.landscape;
 
-    return Scaffold(
-      drawer: const AppDrawer(currentRoute: '/cashier'),
-      appBar: AppBar(
-        title: const Text('Kasir posTWINS'),
-        bottom: !isTablet
-            ? TabBar(
-                controller: _tabController,
-                indicatorColor: AppColors.primary,
-                labelColor: AppColors.primary,
-                unselectedLabelColor: AppColors.textLight,
-                tabs: [
-                  const Tab(text: 'Produk', icon: Icon(Icons.grid_view)),
-                  BlocBuilder<CashierCubit, CashierState>(
-                    builder: (context, state) {
-                      final count = state.cartItems.fold(0, (sum, item) => sum + item.qty);
-                      return Tab(
-                        text: count > 0 ? 'Keranjang ($count)' : 'Keranjang',
-                        icon: const Icon(Icons.shopping_cart),
-                      );
-                    },
+        return Scaffold(
+          drawer: const AppDrawer(currentRoute: '/cashier'),
+          appBar: AppBar(
+            title: const Text('Kasir posTWINS'),
+          ),
+          body: BlocListener<CashierCubit, CashierState>(
+            listener: (context, state) {
+              if (state.status == CashierStatus.success) {
+                // Transaction success popup
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Transaksi Berhasil Disimpan!'),
+                    backgroundColor: AppColors.green,
                   ),
-                ],
-              )
-            : null,
-      ),
-      body: BlocListener<CashierCubit, CashierState>(
-        listener: (context, state) {
-          if (state.status == CashierStatus.success) {
-            // Transaction success popup
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Transaksi Berhasil Disimpan!'),
-                backgroundColor: AppColors.green,
-              ),
-            );
-            // Refresh systems
-            context.read<ProductCubit>().loadProducts();
-            context.read<DashboardCubit>().loadDashboard();
-            context.read<CashierCubit>().clearCart();
-            _discountController.clear();
-            if (!isTablet) {
-              _tabController.animateTo(0);
-            }
-          } else if (state.status == CashierStatus.error) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.errorMessage ?? 'Gagal memproses transaksi'),
-                backgroundColor: AppColors.error,
-              ),
-            );
-          }
-        },
-        child: BlocBuilder<ProductCubit, ProductState>(
-          builder: (context, prodState) {
-            if (prodState is ProductLoading) {
-              return const Center(child: CircularProgressIndicator());
-            }
-
-            if (prodState is ProductLoaded) {
-              final filteredProducts = prodState.products.where((p) {
-                final matchSearch = p.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
-                    (p.sku?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false);
-                final matchCat = _selectedCategoryId == null || p.categoryId == _selectedCategoryId;
-                return matchSearch && matchCat;
-              }).toList();
-
-              if (isTablet) {
-                // Side-by-side tablet view
-                return Row(
-                  children: [
-                    Expanded(
-                      flex: 5,
-                      child: _buildProductsPanel(prodState, filteredProducts),
-                    ),
-                    const VerticalDivider(width: 1),
-                    Expanded(
-                      flex: 4,
-                      child: _buildCartPanel(),
-                    ),
-                  ],
                 );
-              } else {
-                // Mobile tab view
-                return TabBarView(
-                  controller: _tabController,
-                  children: [
-                    _buildProductsPanel(prodState, filteredProducts),
-                    _buildCartPanel(),
-                  ],
+                // Refresh systems
+                context.read<ProductCubit>().loadProducts();
+                context.read<DashboardCubit>().loadDashboard();
+                context.read<CashierCubit>().clearCart();
+              } else if (state.status == CashierStatus.error) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.errorMessage ?? 'Gagal memproses transaksi'),
+                    backgroundColor: AppColors.error,
+                  ),
                 );
               }
-            }
+            },
+            child: BlocBuilder<ProductCubit, ProductState>(
+              builder: (context, prodState) {
+                if (prodState is ProductLoading) {
+                  return const Center(child: CircularProgressIndicator());
+                }
 
-            return const Center(child: Text('Gagal memuat katalog produk.'));
-          },
-        ),
-      ),
+                if (prodState is ProductLoaded) {
+                  final filteredProducts = prodState.products.where((p) {
+                    final matchSearch = p.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+                        (p.sku?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false);
+                    final matchCat = _selectedCategoryId == null || p.categoryId == _selectedCategoryId;
+                    return matchSearch && matchCat;
+                  }).toList();
+
+                  if (isLandscape) {
+                    // Side-by-side view in landscape mode
+                    return Row(
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: _buildProductsPanel(prodState, filteredProducts),
+                        ),
+                        const VerticalDivider(width: 1),
+                        const Expanded(
+                          flex: 4,
+                          child: CartPanel(),
+                        ),
+                      ],
+                    );
+                  } else {
+                    // Product only view in portrait mode
+                    return _buildProductsPanel(prodState, filteredProducts);
+                  }
+                }
+
+                return const Center(child: Text('Gagal memuat katalog produk.'));
+              },
+            ),
+          ),
+          floatingActionButton: (!isLandscape && cashierState.cartItems.isNotEmpty)
+              ? FloatingActionButton.extended(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => MultiBlocProvider(
+                          providers: [
+                            BlocProvider.value(value: context.read<CashierCubit>()),
+                            BlocProvider.value(value: context.read<ProductCubit>()),
+                          ],
+                          child: const CartScreen(),
+                        ),
+                      ),
+                    );
+                  },
+                  backgroundColor: AppColors.primary,
+                  icon: const Icon(Icons.shopping_cart, color: Colors.white),
+                  label: Text(
+                    'Keranjang (${cashierState.cartItems.fold(0, (sum, item) => sum + item.qty)})',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                  ),
+                )
+              : null,
+        );
+      },
     );
   }
 
@@ -623,209 +614,333 @@ class _CashierScreenState extends State<CashierScreen> with SingleTickerProvider
     );
   }
 
-  Widget _buildCartPanel() {
-    return BlocBuilder<CashierCubit, CashierState>(
-      builder: (context, state) {
-        if (state.cartItems.isEmpty) {
-          return const Center(
+}
+
+void _showClearCartDialog(BuildContext context) {
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Kosongkan Keranjang?'),
+        content: const Text('Apakah Anda yakin ingin menghapus semua produk dari keranjang belanja?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              context.read<CashierCubit>().clearCart();
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Kosongkan', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+class CartScreen extends StatelessWidget {
+  const CartScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<CashierCubit, CashierState>(
+      listener: (context, state) {
+        if (state.status == CashierStatus.success) {
+          Navigator.of(context).pop(); // Go back to cashier product page
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Keranjang Belanja'),
+          elevation: 0,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.delete_sweep_outlined, color: AppColors.error),
+              onPressed: () {
+                _showClearCartDialog(context);
+              },
+              tooltip: 'Kosongkan Keranjang',
+            ),
+          ],
+        ),
+        body: const CartPanel(),
+      ),
+    );
+  }
+}
+
+class CartPanel extends StatefulWidget {
+  const CartPanel({super.key});
+
+  @override
+  State<CartPanel> createState() => _CartPanelState();
+}
+
+class _CartPanelState extends State<CartPanel> {
+  final TextEditingController _discountController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    final currentDiscount = context.read<CashierCubit>().state.discount;
+    if (currentDiscount > 0) {
+      _discountController.text = currentDiscount.toStringAsFixed(0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _discountController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<CashierCubit, CashierState>(
+      listenWhen: (previous, current) => previous.discount != current.discount,
+      listener: (context, state) {
+        if (state.discount == 0) {
+          _discountController.clear();
+        } else {
+          _discountController.text = state.discount.toStringAsFixed(0);
+        }
+      },
+      child: BlocBuilder<CashierCubit, CashierState>(
+        builder: (context, state) {
+          if (state.cartItems.isEmpty) {
+            return const Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.shopping_cart_outlined, size: 64, color: Colors.grey),
+                  SizedBox(height: 16),
+                  Text(
+                    'Keranjang Belanja Kosong',
+                    style: TextStyle(color: Colors.grey, fontSize: 16),
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return Container(
+            color: Colors.white,
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.shopping_cart_outlined, size: 64, color: Colors.grey),
-                SizedBox(height: 16),
-                Text(
-                  'Keranjang Belanja Kosong',
-                  style: TextStyle(color: Colors.grey, fontSize: 16),
+                // Header row (only in landscape mode)
+                if (MediaQuery.of(context).orientation == Orientation.landscape) ...[
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Keranjang Belanja',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: AppColors.textDark),
+                        ),
+                        TextButton.icon(
+                          onPressed: () {
+                            _showClearCartDialog(context);
+                          },
+                          icon: const Icon(Icons.delete_sweep_outlined, size: 18, color: AppColors.error),
+                          label: const Text(
+                            'Kosongkan',
+                            style: TextStyle(color: AppColors.error, fontSize: 13, fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                ],
+                // Cart list
+                Expanded(
+                  child: ListView.separated(
+                    itemCount: state.cartItems.length,
+                    separatorBuilder: (context, index) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final item = state.cartItems[index];
+
+                      // Fetch max stock of this item
+                      final prodState = context.read<ProductCubit>().state;
+                      int maxStock = 999;
+                      if (prodState is ProductLoaded) {
+                        final prod = prodState.products.firstWhere((p) => p.id == item.productId);
+                        maxStock = prod.stock;
+                      }
+
+                      return ListTile(
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                        title: Text(
+                          item.productName,
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(
+                          '${CurrencyFormatter.format(item.price)} x ${item.qty}',
+                          style: const TextStyle(color: AppColors.textLight),
+                        ),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              CurrencyFormatter.format(item.total),
+                              style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            ),
+                            const SizedBox(width: 16),
+                            Row(
+                              children: [
+                                IconButton(
+                                  constraints: const BoxConstraints(),
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(Icons.remove_circle_outline, color: AppColors.primary),
+                                  onPressed: () {
+                                    context.read<CashierCubit>().updateQuantity(item.productId, -1, maxStock);
+                                  },
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  child: Text(
+                                    '${item.qty}',
+                                    style: const TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                                IconButton(
+                                  constraints: const BoxConstraints(),
+                                  padding: EdgeInsets.zero,
+                                  icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
+                                  onPressed: () {
+                                    context.read<CashierCubit>().updateQuantity(item.productId, 1, maxStock);
+                                  },
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+
+                // Totals & checkout panel
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.05),
+                        offset: const Offset(0, -4),
+                        blurRadius: 10,
+                      ),
+                    ],
+                  ),
+                  padding: const EdgeInsets.all(16.0),
+                  child: Column(
+                    children: [
+                      // Subtotal
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Subtotal', style: TextStyle(color: AppColors.textLight)),
+                          Text(
+                            CurrencyFormatter.format(state.subtotal),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Discount Form
+                      Row(
+                        children: [
+                          const Text('Diskon (Rp)', style: TextStyle(color: AppColors.textLight)),
+                          const Spacer(),
+                          SizedBox(
+                            width: 120,
+                            height: 35,
+                            child: TextField(
+                              controller: _discountController,
+                              keyboardType: TextInputType.number,
+                              decoration: InputDecoration(
+                                contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                                hintText: '0',
+                                fillColor: Colors.grey.shade100,
+                                filled: true,
+                                border: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(8),
+                                  borderSide: BorderSide.none,
+                                ),
+                              ),
+                              onChanged: (val) {
+                                final double disc = double.tryParse(val) ?? 0.0;
+                                context.read<CashierCubit>().applyDiscount(disc);
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      const Divider(),
+                      const SizedBox(height: 8),
+
+                      // Total
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'TOTAL AKHIR',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                          ),
+                          Text(
+                            CurrencyFormatter.format(state.total),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              fontSize: 20,
+                              color: AppColors.primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Checkout Button
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () {
+                                context.read<CashierCubit>().clearCart();
+                                _discountController.clear();
+                              },
+                              child: const Text('Batal'),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: ElevatedButton(
+                              onPressed: () {
+                                _showCheckoutDialog(context, state);
+                              },
+                              child: const Text('Proses Bayar'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ],
             ),
           );
-        }
-
-        return Container(
-          color: Colors.white,
-          child: Column(
-            children: [
-              // Cart list
-              Expanded(
-                child: ListView.separated(
-                  itemCount: state.cartItems.length,
-                  separatorBuilder: (context, index) => const Divider(height: 1),
-                  itemBuilder: (context, index) {
-                    final item = state.cartItems[index];
-
-                    // Fetch max stock of this item
-                    final prodState = context.read<ProductCubit>().state;
-                    int maxStock = 999;
-                    if (prodState is ProductLoaded) {
-                      final prod = prodState.products.firstWhere((p) => p.id == item.productId);
-                      maxStock = prod.stock;
-                    }
-
-                    return ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                      title: Text(
-                        item.productName,
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        '${CurrencyFormatter.format(item.price)} x ${item.qty}',
-                        style: const TextStyle(color: AppColors.textLight),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            CurrencyFormatter.format(item.total),
-                            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
-                          ),
-                          const SizedBox(width: 16),
-                          Row(
-                            children: [
-                              IconButton(
-                                constraints: const BoxConstraints(),
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(Icons.remove_circle_outline, color: AppColors.primary),
-                                onPressed: () {
-                                  context.read<CashierCubit>().updateQuantity(item.productId, -1, maxStock);
-                                },
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 12),
-                                child: Text(
-                                  '${item.qty}',
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              IconButton(
-                                constraints: const BoxConstraints(),
-                                padding: EdgeInsets.zero,
-                                icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
-                                onPressed: () {
-                                  context.read<CashierCubit>().updateQuantity(item.productId, 1, maxStock);
-                                },
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-
-              // Totals & checkout panel
-              Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withOpacity(0.05),
-                      offset: const Offset(0, -4),
-                      blurRadius: 10,
-                    ),
-                  ],
-                ),
-                padding: const EdgeInsets.all(16.0),
-                child: Column(
-                  children: [
-                    // Subtotal
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text('Subtotal', style: TextStyle(color: AppColors.textLight)),
-                        Text(
-                          CurrencyFormatter.format(state.subtotal),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-
-                    // Discount Form
-                    Row(
-                      children: [
-                        const Text('Diskon (Rp)', style: TextStyle(color: AppColors.textLight)),
-                        const Spacer(),
-                        SizedBox(
-                          width: 120,
-                          height: 35,
-                          child: TextField(
-                            controller: _discountController,
-                            keyboardType: TextInputType.number,
-                            decoration: InputDecoration(
-                              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                              hintText: '0',
-                              fillColor: Colors.grey.shade100,
-                              filled: true,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                            onChanged: (val) {
-                              final double disc = double.tryParse(val) ?? 0.0;
-                              context.read<CashierCubit>().applyDiscount(disc);
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    const Divider(),
-                    const SizedBox(height: 8),
-
-                    // Total
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'TOTAL AKHIR',
-                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-                        ),
-                        Text(
-                          CurrencyFormatter.format(state.total),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w900,
-                            fontSize: 20,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Checkout Button
-                    Row(
-                      children: [
-                        Expanded(
-                          child: OutlinedButton(
-                            onPressed: () {
-                              context.read<CashierCubit>().clearCart();
-                              _discountController.clear();
-                            },
-                            child: const Text('Batal'),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          flex: 2,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              _showCheckoutDialog(context, state);
-                            },
-                            child: const Text('Proses Bayar'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+        },
+      ),
     );
   }
 
