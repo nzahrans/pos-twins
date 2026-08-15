@@ -13,6 +13,11 @@ import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../dashboard/app_drawer.dart';
 import '../../cubit/settings/settings_cubit.dart';
 import '../../cubit/settings/settings_state.dart';
+import '../../cubit/pending/pending_cubit.dart';
+import '../../cubit/pending/pending_state.dart';
+import '../../models/transaction_detail_model.dart';
+import '../../services/transactions_provider.dart';
+import '../../env.dart';
 
 class CashierScreen extends StatefulWidget {
   const CashierScreen({super.key});
@@ -30,6 +35,7 @@ class _CashierScreenState extends State<CashierScreen> {
   void initState() {
     super.initState();
     context.read<ProductCubit>().loadProducts();
+    context.read<PendingCubit>().loadPendingTransactions();
   }
 
   @override
@@ -48,6 +54,40 @@ class _CashierScreenState extends State<CashierScreen> {
           appBar: AppBar(
             title: const Text('Kasir posTWINS'),
             actions: [
+              BlocBuilder<PendingCubit, PendingState>(
+                builder: (context, pendingState) {
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.pause_circle_outline, color: AppColors.textDark),
+                        tooltip: 'Daftar Pending',
+                        onPressed: () {
+                          _showPendingListModal(context);
+                        },
+                      ),
+                      if (pendingState.count > 0)
+                        Positioned(
+                          right: 6,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: const BoxDecoration(
+                              color: Colors.orange,
+                              shape: BoxShape.circle,
+                            ),
+                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                            child: Text(
+                              '${pendingState.count}',
+                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
               IconButton(
                 icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
                 onPressed: () {
@@ -80,6 +120,7 @@ class _CashierScreenState extends State<CashierScreen> {
                 // Refresh systems
                 context.read<ProductCubit>().loadProducts();
                 context.read<DashboardCubit>().loadDashboard();
+                context.read<PendingCubit>().loadPendingTransactions();
                 context.read<CashierCubit>().clearCart();
               } else if (state.status == CashierStatus.error) {
                 ScaffoldMessenger.of(context).showSnackBar(
@@ -535,13 +576,28 @@ class _CashierScreenState extends State<CashierScreen> {
                     color: AppColors.primary.withOpacity(0.05),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Center(
-                    child: Icon(
-                      Icons.fastfood,
-                      size: 26,
-                      color: AppColors.primary.withOpacity(0.4),
-                    ),
-                  ),
+                  child: (product.imagePath != null && product.imagePath!.isNotEmpty)
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.network(
+                            '${Env.baseUrlImage}${product.imagePath}',
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) => Center(
+                              child: Icon(
+                                Icons.fastfood,
+                                size: 26,
+                                color: AppColors.primary.withOpacity(0.4),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Center(
+                          child: Icon(
+                            Icons.fastfood,
+                            size: 26,
+                            color: AppColors.primary.withOpacity(0.4),
+                          ),
+                        ),
                 ),
                 const SizedBox(width: 12),
 
@@ -973,22 +1029,36 @@ class _CartPanelState extends State<CartPanel> {
                       Row(
                         children: [
                           Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () {
+                                _showHoldCartDialog(context);
+                              },
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.orange.shade800,
+                                side: BorderSide(color: Colors.orange.shade400),
+                              ),
+                              icon: const Icon(Icons.pause_circle_outline, size: 16),
+                              label: const Text('Pending', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
                             child: OutlinedButton(
                               onPressed: () {
                                 context.read<CashierCubit>().clearCart();
                                 _discountController.clear();
                               },
-                              child: const Text('Batal'),
+                              child: const Text('Batal', style: TextStyle(fontSize: 12)),
                             ),
                           ),
-                          const SizedBox(width: 12),
+                          const SizedBox(width: 8),
                           Expanded(
                             flex: 2,
                             child: ElevatedButton(
                               onPressed: () {
-                                _showCheckoutDialog(context, state);
+                                Navigator.pushNamed(context, '/checkout');
                               },
-                              child: const Text('Proses Bayar'),
+                              child: const Text('Proses Bayar', style: TextStyle(fontWeight: FontWeight.bold)),
                             ),
                           ),
                         ],
@@ -1003,324 +1073,356 @@ class _CartPanelState extends State<CartPanel> {
       ),
     );
   }
+}
 
-  double _calculateRoundedAmount(double amount, SettingsState settings) {
-    if (!settings.isCashRoundingEnabled || amount <= 0) {
-      return amount;
-    }
-    final bool isRibuan = settings.cashRoundingType.contains('000') || settings.cashRoundingType.toLowerCase().contains('ribuan');
-    final int step = isRibuan ? 1000 : 100;
-    final int threshold = settings.cashRoundingValue;
-    
-    final int intAmount = amount.round();
-    final int remainder = intAmount % step;
-    if (remainder == 0) return amount;
-    
-    if (remainder <= threshold) {
-      return (intAmount - remainder).toDouble();
-    } else {
-      return (intAmount - remainder + step).toDouble();
-    }
-  }
+void _showHoldCartDialog(BuildContext context) {
+  final TextEditingController noteController = TextEditingController();
 
-  void _showCheckoutDialog(BuildContext context, CashierState cashierState) {
-    final TextEditingController cashController = TextEditingController();
-    double currentPaid = 0;
-    
-    // Get settings and calculate tax-adjusted total
-    final settingsState = context.read<SettingsCubit>().state;
-    final isTaxEnabled = settingsState.isTaxEnabled;
-    final taxRate = settingsState.taxRate;
-    
-    final double netAmount = cashierState.subtotal - cashierState.discount;
-    final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
-    final double unroundedTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
-    final double cashTotal = _calculateRoundedAmount(unroundedTotal, settingsState);
-
-    // Get active payment methods from SettingsState
-    final activeMethods = settingsState.paymentMethods;
-    final List<String> availableOptions = [];
-    if (activeMethods['cash'] ?? true) availableOptions.add('Tunai');
-    if (activeMethods['qris'] ?? false) availableOptions.add('QRIS');
-    if (activeMethods['transfer'] ?? false) availableOptions.add('Transfer');
-    if (activeMethods['debit'] ?? false) availableOptions.add('Debit');
-
-    // Fallback if none is selected
-    if (availableOptions.isEmpty) {
-      availableOptions.add('Tunai');
-    }
-
-    String selectedPaymentMethod = availableOptions.first;
-    double effectiveTotal = selectedPaymentMethod == 'Tunai' ? cashTotal : unroundedTotal;
-
-    // Set initial paid amount if first method is cashless
-    if (selectedPaymentMethod != 'Tunai') {
-      currentPaid = unroundedTotal;
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setModalState) {
-            effectiveTotal = selectedPaymentMethod == 'Tunai' ? cashTotal : unroundedTotal;
-            final double change = currentPaid - effectiveTotal;
-            final bool isSufficient = currentPaid >= effectiveTotal;
-
-            return Padding(
-              padding: EdgeInsets.only(
-                bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-                top: 24,
-                left: 24,
-                right: 24,
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.pause_circle_outline, color: Colors.orange),
+            SizedBox(width: 8),
+            Text('Simpan Transaksi Pending'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Simpan keranjang ini ke antrean pending untuk melayani pelanggan berikutnya.',
+              style: TextStyle(fontSize: 13, color: AppColors.textLight),
+            ),
+            const SizedBox(height: 16),
+            TextField(
+              controller: noteController,
+              decoration: InputDecoration(
+                labelText: 'Nama Pelanggan / Catatan (Opsional)',
+                hintText: 'Contoh: Bpk. Budi / Meja 3',
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Penyelesaian Pembayaran',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              final cashierCubit = context.read<CashierCubit>();
+              final settings = context.read<SettingsCubit>().state;
+              
+              Navigator.pop(dialogContext);
+
+              final success = await cashierCubit.holdCart(
+                customerName: noteController.text.trim().isEmpty ? null : noteController.text.trim(),
+                taxRate: settings.taxRate,
+                isTaxEnabled: settings.isTaxEnabled,
+                rounding: settings.cashRoundingValue.toDouble(),
+              );
+
+              if (success && context.mounted) {
+                context.read<PendingCubit>().loadPendingTransactions();
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Transaksi berhasil disimpan ke antrean pending!'),
+                    backgroundColor: Colors.orange,
                   ),
-                  const SizedBox(height: 16),
+                );
+              }
+            },
+            child: const Text('Simpan Pending', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    },
+  );
+}
 
-                  // Total bill reminder
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: AppColors.primary.withOpacity(0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: AppColors.primary.withOpacity(0.1)),
+void _showPendingListModal(BuildContext context) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+    ),
+    builder: (bottomContext) {
+      return Container(
+        height: MediaQuery.of(context).size.height * 0.75,
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.pause_circle_filled, color: Colors.orange, size: 24),
+                    SizedBox(width: 8),
+                    Text(
+                      'Daftar Transaksi Pending',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.textDark),
                     ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text(
-                              'Total Tagihan:',
-                              style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
-                            ),
-                            if (selectedPaymentMethod == 'Tunai' && settingsState.isCashRoundingEnabled && cashTotal != unroundedTotal)
-                              Text(
-                                '(Dibulatkan dari ${CurrencyFormatter.format(unroundedTotal)})',
-                                style: const TextStyle(fontSize: 11, color: AppColors.textLight, fontStyle: FontStyle.italic),
-                              ),
-                          ],
-                        ),
-                        Text(
-                          CurrencyFormatter.format(effectiveTotal),
-                          style: const TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                            color: AppColors.primary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 20),
+                  ],
+                ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  onPressed: () => Navigator.pop(bottomContext),
+                ),
+              ],
+            ),
+            const Divider(),
+            const SizedBox(height: 8),
 
-                  // Payment Method Selectors
-                  const Text('Metode Pembayaran:', style: TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    children: availableOptions.map((method) {
-                      final isSelected = selectedPaymentMethod == method;
-                      return ChoiceChip(
-                        label: Text(method),
-                        selected: isSelected,
-                        selectedColor: AppColors.primary,
-                        backgroundColor: Colors.grey.shade100,
-                        labelStyle: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: isSelected ? Colors.white : AppColors.textDark,
-                        ),
-                        onSelected: (bool selected) {
-                          if (selected) {
-                            setModalState(() {
-                              selectedPaymentMethod = method;
-                              effectiveTotal = method == 'Tunai' ? cashTotal : unroundedTotal;
-                              // If payment method is cashless, auto-fill paid amount = total
-                              if (method != 'Tunai') {
-                                currentPaid = effectiveTotal;
-                                cashController.text = effectiveTotal.toStringAsFixed(0);
-                              } else {
-                                currentPaid = 0;
-                                cashController.clear();
-                              }
-                            });
-                          }
-                        },
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 20),
+            // Pending list
+            Expanded(
+              child: BlocBuilder<PendingCubit, PendingState>(
+                builder: (context, state) {
+                  if (state.isLoading) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                  if (selectedPaymentMethod == 'Tunai') ...[
-                    // Input Cash
-                    const Text('Diterima (Cash):', style: TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 8),
-                    TextField(
-                      controller: cashController,
-                      keyboardType: TextInputType.number,
-                      autofocus: true,
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                      decoration: InputDecoration(
-                        prefixText: 'Rp ',
-                        hintText: 'Masukkan nominal tunai...',
-                        suffixIcon: IconButton(
-                          icon: const Icon(Icons.clear),
-                          onPressed: () {
-                            cashController.clear();
-                            setModalState(() {
-                              currentPaid = 0;
-                            });
-                          },
-                        ),
-                      ),
-                      onChanged: (val) {
-                        setModalState(() {
-                          currentPaid = double.tryParse(val) ?? 0.0;
-                        });
-                      },
-                    ),
-                    const SizedBox(height: 12),
-
-                    // Quick cash buttons
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        // Uang pas
-                        _buildQuickCashButton(
-                          label: 'Uang Pas',
-                          amount: effectiveTotal,
-                          onPressed: () {
-                            cashController.text = effectiveTotal.toStringAsFixed(0);
-                            setModalState(() {
-                              currentPaid = effectiveTotal;
-                            });
-                          },
-                        ),
-                        // Nominal templates
-                        ...[10000, 20000, 50000, 100000].map((nominal) {
-                          if (nominal < effectiveTotal) return const SizedBox.shrink();
-                          return _buildQuickCashButton(
-                            label: CurrencyFormatter.formatInt(nominal),
-                            amount: nominal.toDouble(),
-                            onPressed: () {
-                              cashController.text = nominal.toString();
-                              setModalState(() {
-                                currentPaid = nominal.toDouble();
-                              });
-                            },
-                          );
-                        }),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    
-                    // Change info block
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        const Text(
-                          'Kembalian:',
-                          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          isSufficient ? CurrencyFormatter.format(change) : 'Belum Cukup',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                            color: isSufficient ? AppColors.green : AppColors.error,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                  ] else ...[
-                    // For cashless methods
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: AppColors.green.withOpacity(0.05),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppColors.green.withOpacity(0.1)),
-                      ),
-                      child: Row(
+                  if (state.pendingTransactions.isEmpty) {
+                    return const Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          const Icon(Icons.check_circle_outline, color: AppColors.green),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Pembayaran via $selectedPaymentMethod sebesar ${CurrencyFormatter.format(effectiveTotal)} akan langsung tercatat lunas.',
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textDark),
-                            ),
+                          Icon(Icons.pause_circle_outline, size: 64, color: Colors.grey),
+                          SizedBox(height: 12),
+                          Text(
+                            'Tidak ada transaksi pending.',
+                            style: TextStyle(color: Colors.grey, fontSize: 16),
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 24),
-                  ],
+                    );
+                  }
 
-                  // Submit transaction button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: isSufficient ? AppColors.primary : Colors.grey,
-                      ),
-                      onPressed: isSufficient
-                          ? () {
-                              Navigator.pop(context); // close bottom sheet
-                              context.read<CashierCubit>().setPaidAmount(currentPaid);
-                              final double roundingAmount = selectedPaymentMethod == 'Tunai' ? (cashTotal - unroundedTotal) : 0.0;
-                              context.read<CashierCubit>().checkout(
-                                selectedPaymentMethod,
-                                taxRate: taxRate,
-                                isTaxEnabled: isTaxEnabled,
-                                rounding: roundingAmount,
-                              );
-                            }
-                          : null,
-                      child: const Text('Selesaikan Transaksi'),
-                    ),
-                  ),
-                ],
+                  return ListView.builder(
+                    itemCount: state.pendingTransactions.length,
+                    itemBuilder: (context, index) {
+                      final tx = state.pendingTransactions[index];
+                      final details = state.detailsMap[tx.id] ?? [];
+                      final String displayName = tx.customerName != null && tx.customerName!.isNotEmpty
+                          ? tx.customerName!
+                          : tx.invoiceNo;
+
+                      final String dateFormatted = '${tx.createdAt.hour.toString().padLeft(2, '0')}:${tx.createdAt.minute.toString().padLeft(2, '0')} - ${tx.createdAt.day}/${tx.createdAt.month}/${tx.createdAt.year}';
+
+                      return Card(
+                        elevation: 2,
+                        margin: const EdgeInsets.symmetric(vertical: 6),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: Colors.orange.shade200),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12.0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              // Title & Price Header
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      displayName,
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                        color: AppColors.textDark,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    CurrencyFormatter.format(tx.total),
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                '${tx.invoiceNo} • $dateFormatted',
+                                style: const TextStyle(fontSize: 12, color: AppColors.textLight),
+                              ),
+                              const SizedBox(height: 8),
+
+                              // Items preview
+                              Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade50,
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: details.map((d) => Padding(
+                                    padding: const EdgeInsets.symmetric(vertical: 2.0),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          '${d.qty}x ${d.productName}',
+                                          style: const TextStyle(fontSize: 12),
+                                        ),
+                                        Text(
+                                          CurrencyFormatter.format(d.total),
+                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                                        ),
+                                      ],
+                                    ),
+                                  )).toList(),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+
+                              // Action buttons
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.end,
+                                children: [
+                                  TextButton.icon(
+                                    onPressed: () {
+                                      _showCancelPendingDialog(context, tx.id!);
+                                    },
+                                    icon: const Icon(Icons.cancel_outlined, size: 16, color: AppColors.error),
+                                    label: const Text('Batalkan', style: TextStyle(color: AppColors.error, fontSize: 12)),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  ElevatedButton.icon(
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: AppColors.primary,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                                    ),
+                                    onPressed: () {
+                                      final currentCart = context.read<CashierCubit>().state.cartItems;
+                                      if (currentCart.isNotEmpty) {
+                                        _showConfirmRestoreDialog(context, tx, details);
+                                      } else {
+                                        _restorePendingToCart(context, tx, details);
+                                      }
+                                    },
+                                    icon: const Icon(Icons.download_done_rounded, size: 16),
+                                    label: const Text('Ambil Transaksi', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  );
+                },
               ),
-            );
-          },
-        );
-      },
-    );
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+void _restorePendingToCart(BuildContext context, dynamic tx, List<TransactionDetailModel> details) async {
+  List<TransactionDetailModel> itemsToRestore = details;
+  if (itemsToRestore.isEmpty && tx.id != null) {
+    itemsToRestore = await TransactionsProvider.getDetails(tx.id!);
   }
 
-  Widget _buildQuickCashButton({
-    required String label,
-    required double amount,
-    required VoidCallback onPressed,
-  }) {
-    return ActionChip(
-      label: Text(label),
-      onPressed: onPressed,
-      backgroundColor: Colors.grey.shade100,
-      labelStyle: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark, fontSize: 12),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(8),
-        side: BorderSide(color: Colors.grey.shade300),
+  if (context.mounted) {
+    context.read<CashierCubit>().restoreCartFromDetails(itemsToRestore, tx.discount, pendingId: tx.id);
+    Navigator.of(context).pop(); // Close bottom sheet
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Transaksi "${tx.customerName ?? tx.invoiceNo}" diambil. Silakan selesaikan pembayaran.'),
+        backgroundColor: AppColors.primary,
       ),
     );
   }
+}
+
+void _showConfirmRestoreDialog(BuildContext context, dynamic tx, List<TransactionDetailModel> details) {
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Ganti Keranjang Saat Ini?'),
+        content: const Text('Keranjang kasir saat ini tidak kosong. Apakah Anda yakin ingin mengganti isi keranjang saat ini dengan transaksi pending?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              _restorePendingToCart(context, tx, details);
+            },
+            child: const Text('Ganti Keranjang', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    },
+  );
+}
+
+void _showCancelPendingDialog(BuildContext context, int pendingId) {
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return AlertDialog(
+        title: const Text('Batalkan Transaksi Pending?'),
+        content: const Text('Apakah Anda yakin ingin membatalkan transaksi pending ini? Stok produk akan dikembalikan.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () async {
+              Navigator.pop(dialogContext);
+              final success = await context.read<PendingCubit>().cancelPendingTransaction(pendingId);
+              if (success && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Transaksi pending berhasil dibatalkan.'),
+                    backgroundColor: AppColors.error,
+                  ),
+                );
+              }
+            },
+            child: const Text('Ya, Batalkan', style: TextStyle(fontWeight: FontWeight.bold)),
+          ),
+        ],
+      );
+    },
+  );
 }

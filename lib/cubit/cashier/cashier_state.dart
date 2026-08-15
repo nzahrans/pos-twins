@@ -7,6 +7,7 @@ class CashierState {
   final double discount;
   final double paidAmount;
   final CashierStatus status;
+  final int? pendingTransactionId;
   final String? errorMessage;
 
   CashierState({
@@ -14,11 +15,16 @@ class CashierState {
     this.discount = 0.0,
     this.paidAmount = 0.0,
     this.status = CashierStatus.initial,
+    this.pendingTransactionId,
     this.errorMessage,
   });
 
   double get subtotal {
     return cartItems.fold(0.0, (sum, item) => sum + item.total);
+  }
+
+  int get totalItems {
+    return cartItems.fold(0, (sum, item) => sum + item.qty);
   }
 
   double get total {
@@ -36,6 +42,8 @@ class CashierState {
     double? discount,
     double? paidAmount,
     CashierStatus? status,
+    int? pendingTransactionId,
+    bool resetPendingId = false,
     String? errorMessage,
   }) {
     return CashierState(
@@ -43,6 +51,7 @@ class CashierState {
       discount: discount ?? this.discount,
       paidAmount: paidAmount ?? this.paidAmount,
       status: status ?? this.status,
+      pendingTransactionId: resetPendingId ? null : (pendingTransactionId ?? this.pendingTransactionId),
       errorMessage: errorMessage ?? this.errorMessage,
     );
   }

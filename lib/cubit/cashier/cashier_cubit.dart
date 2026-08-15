@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import '../../services/transactions_provider.dart';
+import '../../helpers/db_helper.dart';
 import '../../models/product_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/transaction_detail_model.dart';
@@ -101,6 +102,16 @@ class CashierCubit extends Cubit<CashierState> {
     ));
   }
 
+  void restoreCartFromDetails(List<TransactionDetailModel> details, double discountAmount, {int? pendingId}) {
+    emit(CashierState(
+      cartItems: details,
+      discount: discountAmount,
+      paidAmount: 0.0,
+      status: CashierStatus.initial,
+      pendingTransactionId: pendingId,
+    ));
+  }
+
   Future<void> checkout(
     String paymentMethod, {
     double taxRate = 0.0,
@@ -113,6 +124,121 @@ class CashierCubit extends Cubit<CashierState> {
 
     try {
       final now = DateTime.now();
+
+      final double netAmount = state.subtotal - state.discount;
+      final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
+      final double unroundedTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+      final double finalTotal = (unroundedTotal + rounding) < 0 ? 0.0 : (unroundedTotal + rounding);
+      final double finalChangeAmount = state.paidAmount - finalTotal < 0 ? 0.0 : state.paidAmount - finalTotal;
+
+      if (state.pendingTransactionId != null) {
+        // --- Settling Existing Pending Transaction ---
+        final pendingId = state.pendingTransactionId!;
+
+        final success = await TransactionsProvider.updateStatus(
+          id: pendingId,
+          status: 2,
+          subtotal: state.subtotal,
+          discount: state.discount,
+          tax: taxAmount,
+          rounding: rounding,
+          total: finalTotal,
+          paidAmount: state.paidAmount,
+          changeAmount: finalChangeAmount,
+          paymentMethod: paymentMethod,
+          paymentTime: now,
+          details: state.cartItems,
+        );
+
+        if (!success) {
+          throw Exception("Gagal melunasi transaksi pending di server.");
+        }
+
+        try {
+          await DbHelper.instance.updateTransactionStatus(
+            pendingId,
+            2,
+            paidAmount: state.paidAmount,
+            changeAmount: finalChangeAmount,
+            paymentMethod: paymentMethod,
+            paymentTime: now,
+          );
+        } catch (e) {
+          print('SQLite update backup error: $e');
+        }
+
+        emit(state.copyWith(status: CashierStatus.success, resetPendingId: true));
+      } else {
+        // --- Creating New Transaction ---
+        final dateStr = DateFormat('yyyyMMdd').format(now);
+        final invoiceNo = 'TRX-$dateStr-001';
+
+        final transaction = TransactionModel(
+          invoiceNo: invoiceNo,
+          subtotal: state.subtotal,
+          discount: state.discount,
+          tax: taxAmount,
+          rounding: rounding,
+          total: finalTotal,
+          paidAmount: state.paidAmount,
+          changeAmount: finalChangeAmount,
+          paymentMethod: paymentMethod,
+          status: 2,
+          createdAt: now,
+          paymentTime: now,
+        );
+
+        // Save to MySQL via API
+        final successId = await TransactionsProvider.create(transaction, state.cartItems);
+        if (successId == null) {
+          throw Exception("Gagal menyimpan transaksi di server.");
+        }
+
+        try {
+          final txToSave = TransactionModel(
+            id: successId,
+            invoiceNo: invoiceNo,
+            subtotal: state.subtotal,
+            discount: state.discount,
+            tax: taxAmount,
+            rounding: rounding,
+            total: finalTotal,
+            paidAmount: state.paidAmount,
+            changeAmount: finalChangeAmount,
+            paymentMethod: paymentMethod,
+            status: 2,
+            createdAt: now,
+            paymentTime: now,
+          );
+
+          // Save to SQLite
+          await DbHelper.instance.saveTransaction(txToSave, state.cartItems);
+        } catch (e) {
+          print('SQLite local backup error: $e');
+        }
+
+        emit(state.copyWith(status: CashierStatus.success));
+      }
+    } catch (e) {
+      emit(state.copyWith(
+        status: CashierStatus.error,
+        errorMessage: 'Terjadi kesalahan saat transaksi: ${e.toString()}',
+      ));
+    }
+  }
+
+  Future<bool> holdCart({
+    String? customerName,
+    double taxRate = 0.0,
+    bool isTaxEnabled = false,
+    double rounding = 0.0,
+  }) async {
+    if (state.cartItems.isEmpty) return false;
+
+    emit(state.copyWith(status: CashierStatus.loading));
+
+    try {
+      final now = DateTime.now();
       final dateStr = DateFormat('yyyyMMdd').format(now);
       final invoiceNo = 'TRX-$dateStr-001';
 
@@ -120,7 +246,6 @@ class CashierCubit extends Cubit<CashierState> {
       final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
       final double unroundedTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
       final double finalTotal = (unroundedTotal + rounding) < 0 ? 0.0 : (unroundedTotal + rounding);
-      final double finalChangeAmount = state.paidAmount - finalTotal < 0 ? 0.0 : state.paidAmount - finalTotal;
 
       final transaction = TransactionModel(
         invoiceNo: invoiceNo,
@@ -129,24 +254,84 @@ class CashierCubit extends Cubit<CashierState> {
         tax: taxAmount,
         rounding: rounding,
         total: finalTotal,
-        paidAmount: state.paidAmount,
-        changeAmount: finalChangeAmount,
-        paymentMethod: paymentMethod,
+        paidAmount: 0.0,
+        changeAmount: 0.0,
+        paymentMethod: 'Pending',
+        status: 1,
+        customerName: customerName,
         createdAt: now,
+        paymentTime: null,
       );
 
-      // Save to MySQL via API
       final successId = await TransactionsProvider.create(transaction, state.cartItems);
       if (successId == null) {
-        throw Exception("Gagal menyimpan transaksi di server.");
+        throw Exception("Gagal menyimpan ke server API.");
       }
 
-      emit(state.copyWith(status: CashierStatus.success));
+      try {
+        final txToSave = TransactionModel(
+          id: successId,
+          invoiceNo: invoiceNo,
+          subtotal: state.subtotal,
+          discount: state.discount,
+          tax: taxAmount,
+          rounding: rounding,
+          total: finalTotal,
+          paidAmount: 0.0,
+          changeAmount: 0.0,
+          paymentMethod: 'Pending',
+          status: 1,
+          customerName: customerName,
+          createdAt: now,
+          paymentTime: null,
+        );
+
+        await DbHelper.instance.saveTransaction(txToSave, state.cartItems);
+      } catch (e) {
+        print('SQLite local backup error: $e');
+      }
+
+      clearCart();
+      return true;
     } catch (e) {
       emit(state.copyWith(
         status: CashierStatus.error,
-        errorMessage: 'Terjadi kesalahan saat transaksi: ${e.toString()}',
+        errorMessage: 'Gagal menyimpan transaksi pending: ${e.toString()}',
       ));
+      return false;
+    }
+  }
+
+  Future<bool> payPendingTransaction({
+    required int pendingId,
+    required double paidAmount,
+    required double changeAmount,
+    required String paymentMethod,
+  }) async {
+    try {
+      final now = DateTime.now();
+
+      await TransactionsProvider.updateStatus(
+        id: pendingId,
+        status: 2,
+        paidAmount: paidAmount,
+        changeAmount: changeAmount,
+        paymentMethod: paymentMethod,
+        paymentTime: now,
+      );
+
+      await DbHelper.instance.updateTransactionStatus(
+        pendingId,
+        2,
+        paidAmount: paidAmount,
+        changeAmount: changeAmount,
+        paymentMethod: paymentMethod,
+        paymentTime: now,
+      );
+
+      return true;
+    } catch (e) {
+      return false;
     }
   }
 }
