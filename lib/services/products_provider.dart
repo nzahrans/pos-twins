@@ -82,6 +82,7 @@ class ProductsProvider {
       String fileName = file.path.split('/').last;
       FormData formData = FormData.fromMap({
         "image": await MultipartFile.fromFile(file.path, filename: fileName),
+        "type": "products",
       });
       
       Response response = await getDio().post(url, data: formData);

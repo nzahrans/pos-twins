@@ -24,14 +24,23 @@ class DbHelper {
 
     return await openDatabase(
       path,
-      version: 1,
+      version: 2,
       onCreate: _createDB,
+      onUpgrade: _onUpgrade,
       onConfigure: _onConfigure,
     );
   }
 
   Future _onConfigure(Database db) async {
     await db.execute('PRAGMA foreign_keys = ON');
+  }
+
+  Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      await db.execute("ALTER TABLE transactions ADD COLUMN status INTEGER NOT NULL DEFAULT 2");
+      await db.execute("ALTER TABLE transactions ADD COLUMN customer_name TEXT");
+      await db.execute("ALTER TABLE transactions ADD COLUMN payment_time TEXT");
+    }
   }
 
   Future _createDB(Database db, int version) async {
@@ -78,7 +87,10 @@ class DbHelper {
         paid_amount $doubleType,
         change_amount $doubleType,
         payment_method $textType,
-        created_at $textType
+        status $intType DEFAULT 2,
+        customer_name $textNullableType,
+        created_at $textType,
+        payment_time $textNullableType
       )
     ''');
 
@@ -167,19 +179,18 @@ class DbHelper {
   ) async {
     final db = await instance.database;
 
-    // Use transaction block for atomicity (either all succeeds or all rolls back)
+    // Use transaction block for atomicity
     await db.transaction((txn) async {
       // 1. Insert transaction
-      final transactionId = await txn.insert('transactions', transaction.toMap());
+      final transactionId = await txn.insert(
+        'transactions',
+        transaction.toMap(),
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
 
       // 2. Process each item in transaction detail
       for (final detail in details) {
-        // Save detail
-        final detailMap = detail.toMap();
-        detailMap['transaction_id'] = transactionId;
-        await txn.insert('transaction_details', detailMap);
-
-        // Deduct product stock
+        // Check if product exists in local SQLite products table
         final productMap = await txn.query(
           'products',
           columns: ['stock'],
@@ -187,7 +198,20 @@ class DbHelper {
           whereArgs: [detail.productId],
         );
 
-        if (productMap.isNotEmpty) {
+        if (productMap.isEmpty) {
+          // Insert product placeholder in SQLite to satisfy FOREIGN KEY constraint
+          await txn.insert(
+            'products',
+            {
+              'id': detail.productId,
+              'name': detail.productName,
+              'hpp': detail.hpp,
+              'price': detail.price,
+              'stock': 0,
+            },
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        } else {
           final currentStock = productMap.first['stock'] as int;
           final newStock = currentStock - detail.qty;
           
@@ -198,33 +222,132 @@ class DbHelper {
             whereArgs: [detail.productId],
           );
         }
+
+        // Save detail
+        final detailMap = detail.toMap();
+        detailMap['transaction_id'] = transactionId;
+        await txn.insert(
+          'transaction_details',
+          detailMap,
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
       }
     });
   }
 
-  Future<List<TransactionModel>> getTransactions(
-      {DateTime? startDate, DateTime? endDate}) async {
+  Future<List<TransactionModel>> getTransactions({
+    DateTime? startDate,
+    DateTime? endDate,
+    int? status,
+  }) async {
     final db = await instance.database;
 
-    String? whereString;
-    List<String>? whereArgsList;
+    List<String> whereClauses = [];
+    List<dynamic> whereArgs = [];
 
     if (startDate != null && endDate != null) {
-      whereString = 'created_at BETWEEN ? AND ?';
-      whereArgsList = [
-        startDate.toIso8601String(),
-        endDate.toIso8601String(),
-      ];
+      whereClauses.add('created_at BETWEEN ? AND ?');
+      whereArgs.add(startDate.toIso8601String());
+      whereArgs.add(endDate.toIso8601String());
     }
+
+    if (status != null) {
+      whereClauses.add('status = ?');
+      whereArgs.add(status);
+    }
+
+    final whereString = whereClauses.isNotEmpty ? whereClauses.join(' AND ') : null;
 
     final result = await db.query(
       'transactions',
       where: whereString,
-      whereArgs: whereArgsList,
+      whereArgs: whereArgs.isNotEmpty ? whereArgs : null,
       orderBy: 'created_at DESC',
     );
 
     return result.map((json) => TransactionModel.fromMap(json)).toList();
+  }
+
+  Future<List<TransactionModel>> getPendingTransactions() async {
+    return getTransactions(status: 1);
+  }
+
+  Future<void> updateTransactionStatus(
+    int transactionId,
+    int newStatus, {
+    double? paidAmount,
+    double? changeAmount,
+    String? paymentMethod,
+    DateTime? paymentTime,
+  }) async {
+    final db = await instance.database;
+
+    await db.transaction((txn) async {
+      // Check current status
+      final currentMap = await txn.query(
+        'transactions',
+        columns: ['status'],
+        where: 'id = ?',
+        whereArgs: [transactionId],
+      );
+      final currentStatus = currentMap.isNotEmpty ? (currentMap.first['status'] as int) : 1;
+
+      if (newStatus == 2) {
+        final Map<String, dynamic> updateData = {
+          'status': 2,
+          if (paidAmount != null) 'paid_amount': paidAmount,
+          if (changeAmount != null) 'change_amount': changeAmount,
+          if (paymentMethod != null) 'payment_method': paymentMethod,
+          'payment_time': (paymentTime ?? DateTime.now()).toIso8601String(),
+        };
+
+        await txn.update(
+          'transactions',
+          updateData,
+          where: 'id = ?',
+          whereArgs: [transactionId],
+        );
+      } else if (newStatus == 3) {
+        // Cancel & refund stock if not already cancelled
+        if (currentStatus != 3) {
+          final detailsMap = await txn.query(
+            'transaction_details',
+            columns: ['product_id', 'qty'],
+            where: 'transaction_id = ?',
+            whereArgs: [transactionId],
+          );
+
+          for (final detail in detailsMap) {
+            final productId = detail['product_id'] as int;
+            final qty = detail['qty'] as int;
+
+            final productMap = await txn.query(
+              'products',
+              columns: ['stock'],
+              where: 'id = ?',
+              whereArgs: [productId],
+            );
+
+            if (productMap.isNotEmpty) {
+              final currentStock = productMap.first['stock'] as int;
+              await txn.update(
+                'products',
+                {'stock': currentStock + qty},
+                where: 'id = ?',
+                whereArgs: [productId],
+              );
+            }
+          }
+        }
+
+        await txn.update(
+          'transactions',
+          {'status': 3},
+          where: 'id = ?',
+          whereArgs: [transactionId],
+        );
+      }
+    });
   }
 
   Future<List<TransactionDetailModel>> getTransactionDetails(int transactionId) async {

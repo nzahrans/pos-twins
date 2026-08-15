@@ -9,7 +9,10 @@ class TransactionModel {
   final double paidAmount;
   final double changeAmount;
   final String paymentMethod;
+  final int status;
+  final String? customerName;
   final DateTime createdAt;
+  final DateTime? paymentTime;
 
   TransactionModel({
     this.id,
@@ -22,7 +25,10 @@ class TransactionModel {
     required this.paidAmount,
     required this.changeAmount,
     required this.paymentMethod,
+    this.status = 2,
+    this.customerName,
     required this.createdAt,
+    this.paymentTime,
   });
 
   Map<String, dynamic> toMap() {
@@ -37,7 +43,10 @@ class TransactionModel {
       'paid_amount': paidAmount,
       'change_amount': changeAmount,
       'payment_method': paymentMethod,
+      'status': status,
+      if (customerName != null) 'customer_name': customerName,
       'created_at': createdAt.toIso8601String(),
+      if (paymentTime != null) 'payment_time': paymentTime!.toIso8601String(),
     };
   }
 
@@ -84,8 +93,17 @@ class TransactionModel {
           : map['change_amount'] == null
               ? 0.0
               : double.tryParse(map['change_amount'].toString()) ?? 0.0,
-      paymentMethod: map['payment_method'] as String,
-      createdAt: DateTime.parse(map['created_at'] as String),
+      paymentMethod: map['payment_method'] as String? ?? 'Cash',
+      status: map['status'] is int
+          ? map['status'] as int
+          : map['status'] == null
+              ? 2
+              : int.tryParse(map['status'].toString()) ?? 2,
+      customerName: map['customer_name'] as String?,
+      createdAt: map['created_at'] != null ? DateTime.parse(map['created_at'] as String) : DateTime.now(),
+      paymentTime: map['payment_time'] != null && map['payment_time'].toString().isNotEmpty
+          ? DateTime.parse(map['payment_time'] as String)
+          : null,
     );
   }
 }
