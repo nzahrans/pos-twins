@@ -10,6 +10,9 @@ class SettingsState {
   final double taxRate;
   final String currency;
   final Map<String, bool> paymentMethods;
+  final bool isCashRoundingEnabled;
+  final String cashRoundingType;
+  final int cashRoundingValue;
   final String? errorMessage;
 
   SettingsState({
@@ -27,6 +30,9 @@ class SettingsState {
       'transfer': false,
       'debit': false,
     },
+    this.isCashRoundingEnabled = false,
+    this.cashRoundingType = '00 - Ratusan',
+    this.cashRoundingValue = 60,
     this.errorMessage,
   });
 
@@ -40,6 +46,9 @@ class SettingsState {
     double? taxRate,
     String? currency,
     Map<String, bool>? paymentMethods,
+    bool? isCashRoundingEnabled,
+    String? cashRoundingType,
+    int? cashRoundingValue,
     String? errorMessage,
   }) {
     return SettingsState(
@@ -52,6 +61,9 @@ class SettingsState {
       taxRate: taxRate ?? this.taxRate,
       currency: currency ?? this.currency,
       paymentMethods: paymentMethods ?? this.paymentMethods,
+      isCashRoundingEnabled: isCashRoundingEnabled ?? this.isCashRoundingEnabled,
+      cashRoundingType: cashRoundingType ?? this.cashRoundingType,
+      cashRoundingValue: cashRoundingValue ?? this.cashRoundingValue,
       errorMessage: errorMessage,
     );
   }

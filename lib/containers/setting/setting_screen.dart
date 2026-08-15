@@ -50,6 +50,21 @@ class _SettingScreenState extends State<SettingScreen> {
     'debit': false,
   };
 
+  // Cash Rounding States
+  bool _isCashRoundingEnabled = false;
+  String _cashRoundingType = '00 - Ratusan';
+  final TextEditingController _cashRoundingValueController = TextEditingController(text: '60');
+
+  String _getRoundingHelperText() {
+    final int val = int.tryParse(_cashRoundingValueController.text.trim()) ?? 60;
+    final bool isRibuan = _cashRoundingType.contains('000') || _cashRoundingType.toLowerCase().contains('ribuan');
+    final int baseDown = 10000;
+    final int baseUp = isRibuan ? 11000 : 10100;
+    final int exampleVal = 10000 + val;
+    final int exampleValPlus = 10000 + val + 1;
+    return '$exampleVal menjadi $baseDown; $exampleValPlus menjadi $baseUp';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -64,6 +79,9 @@ class _SettingScreenState extends State<SettingScreen> {
     _currency = settingsState.currency;
     _paymentMethods.clear();
     _paymentMethods.addAll(settingsState.paymentMethods);
+    _isCashRoundingEnabled = settingsState.isCashRoundingEnabled;
+    _cashRoundingType = settingsState.cashRoundingType;
+    _cashRoundingValueController.text = settingsState.cashRoundingValue.toString();
     
     // Fetch fresh settings from server
     context.read<SettingsCubit>().loadSettings();
@@ -75,6 +93,7 @@ class _SettingScreenState extends State<SettingScreen> {
     _storeAddressController.dispose();
     _storePhoneController.dispose();
     _lanIpController.dispose();
+    _cashRoundingValueController.dispose();
     super.dispose();
   }
 
@@ -123,6 +142,9 @@ class _SettingScreenState extends State<SettingScreen> {
       taxRate: _taxRate,
       currency: _currency,
       paymentMethods: Map<String, bool>.from(_paymentMethods),
+      isCashRoundingEnabled: _isCashRoundingEnabled,
+      cashRoundingType: _cashRoundingType,
+      cashRoundingValue: int.tryParse(_cashRoundingValueController.text.trim()) ?? 60,
     );
 
     if (success && mounted) {
@@ -270,6 +292,9 @@ class _SettingScreenState extends State<SettingScreen> {
             _currency = state.currency;
             _paymentMethods.clear();
             _paymentMethods.addAll(state.paymentMethods);
+            _isCashRoundingEnabled = state.isCashRoundingEnabled;
+            _cashRoundingType = state.cashRoundingType;
+            _cashRoundingValueController.text = state.cashRoundingValue.toString();
           });
         }
       },
@@ -834,6 +859,88 @@ class _SettingScreenState extends State<SettingScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _buildSectionTitle('Pembulatan Tunai'),
+          Card(
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: BorderSide(color: Colors.grey.shade200),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text(
+                      'Aktifkan Pembulatan Tunai',
+                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                    ),
+                    subtitle: const Text('Bulatkan total belanja khusus pembayaran tunai'),
+                    value: _isCashRoundingEnabled,
+                    activeColor: AppColors.primary,
+                    onChanged: (val) {
+                      setState(() {
+                        _isCashRoundingEnabled = val;
+                      });
+                    },
+                  ),
+                  if (_isCashRoundingEnabled) ...[
+                    const Divider(),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: _cashRoundingType,
+                      decoration: InputDecoration(
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      ),
+                      items: const [
+                        DropdownMenuItem(
+                          value: '00 - Ratusan',
+                          child: Text('00 - Ratusan'),
+                        ),
+                        DropdownMenuItem(
+                          value: '000 - Ribuan',
+                          child: Text('000 - Ribuan'),
+                        ),
+                      ],
+                      onChanged: (val) {
+                        if (val != null) {
+                          setState(() {
+                            _cashRoundingType = val;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 16),
+                    TextFormField(
+                      controller: _cashRoundingValueController,
+                      keyboardType: TextInputType.number,
+                      decoration: InputDecoration(
+                        labelText: 'Pembulatan Ke Bawah Tunai',
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                      ),
+                      onChanged: (val) {
+                        setState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
+                      child: Text(
+                        _getRoundingHelperText(),
+                        style: const TextStyle(fontSize: 12, color: AppColors.textLight),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+
           _buildSectionTitle('Metode Pembayaran Aktif'),
           const Padding(
             padding: EdgeInsets.only(left: 4.0, bottom: 12.0),

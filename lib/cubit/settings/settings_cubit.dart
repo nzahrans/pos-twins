@@ -29,6 +29,9 @@ class SettingsCubit extends Cubit<SettingsState> {
           taxRate: double.tryParse(data['tax_rate'].toString()) ?? 11.0,
           currency: data['currency'] ?? 'Rp',
           paymentMethods: paymentMethods,
+          isCashRoundingEnabled: _parseBool(data['is_cash_rounding_enabled']),
+          cashRoundingType: data['cash_rounding_type'] ?? '00 - Ratusan',
+          cashRoundingValue: int.tryParse(data['cash_rounding_value'].toString()) ?? 60,
         ));
       } else {
         emit(state.copyWith(
@@ -53,6 +56,9 @@ class SettingsCubit extends Cubit<SettingsState> {
     required double taxRate,
     required String currency,
     required Map<String, bool> paymentMethods,
+    required bool isCashRoundingEnabled,
+    required String cashRoundingType,
+    required int cashRoundingValue,
   }) async {
     emit(state.copyWith(status: SettingsStatus.loading));
     try {
@@ -68,6 +74,9 @@ class SettingsCubit extends Cubit<SettingsState> {
         'payment_method_qris': (paymentMethods['qris'] ?? false) ? '1' : '0',
         'payment_method_transfer': (paymentMethods['transfer'] ?? false) ? '1' : '0',
         'payment_method_debit': (paymentMethods['debit'] ?? false) ? '1' : '0',
+        'is_cash_rounding_enabled': isCashRoundingEnabled ? '1' : '0',
+        'cash_rounding_type': cashRoundingType,
+        'cash_rounding_value': cashRoundingValue.toString(),
       };
 
       final success = await SettingsProvider.updateSettings(body);
@@ -82,6 +91,9 @@ class SettingsCubit extends Cubit<SettingsState> {
           taxRate: taxRate,
           currency: currency,
           paymentMethods: paymentMethods,
+          isCashRoundingEnabled: isCashRoundingEnabled,
+          cashRoundingType: cashRoundingType,
+          cashRoundingValue: cashRoundingValue,
         ));
         return true;
       } else {
