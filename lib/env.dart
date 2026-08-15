@@ -1,9 +1,15 @@
 class Env {
   static const String env = String.fromEnvironment('ENV', defaultValue: 'DEV');
 
-  // Ganti URL ini dengan IP lokal komputer server Anda jika dijalankan dari HP fisik
-  // Jika menggunakan Android Emulator, gunakan http://10.0.2.2/pos-twins-api/
-  static String get baseUrl => "http://10.0.2.2/pos_twins_api/";
+  // --- PILIHAN BASE URL ---
+  // 1. Gunakan ini jika terhubung ke HP Fisik via Kabel USB (ADB Reverse Port Forwarding):
+  static String get baseUrl => "http://localhost/pos_twins_api/";
+
+  // 2. Gunakan ini jika dijalankan dari HP Fisik via Wi-Fi (IP Laptop):
+  // static String get baseUrl => "http://10.72.1.172/pos_twins_api/";
+
+  // 3. Gunakan ini jika dijalankan dari Android Emulator:
+  // static String get baseUrl => "http://10.0.2.2/pos_twins_api/";
 
   static String get baseUrlImage => baseUrl;
 }
