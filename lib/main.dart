@@ -7,12 +7,15 @@ import 'cubit/dashboard/dashboard_cubit.dart';
 import 'cubit/report/report_cubit.dart';
 import 'containers/dashboard/dashboard_screen.dart';
 import 'containers/cashier/cashier_screen.dart';
+import 'containers/cashier/checkout_screen.dart';
 import 'containers/stock/stock_screen.dart';
+import 'containers/stock/product_form_screen.dart';
 import 'containers/report/report_screen.dart';
 import 'containers/transaction_history/transaction_history_screen.dart';
 import 'containers/transaction_history/transaction_detail_screen.dart';
 import 'containers/setting/setting_screen.dart';
 import 'cubit/settings/settings_cubit.dart';
+import 'cubit/pending/pending_cubit.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -41,6 +44,9 @@ class MyApp extends StatelessWidget {
         BlocProvider<SettingsCubit>(
           create: (context) => SettingsCubit()..loadSettings(),
         ),
+        BlocProvider<PendingCubit>(
+          create: (context) => PendingCubit()..loadPendingTransactions(),
+        ),
       ],
       child: MaterialApp(
         title: 'posTWINS',
@@ -50,9 +56,11 @@ class MyApp extends StatelessWidget {
         routes: {
           '/': (context) => const DashboardScreen(),
           '/cashier': (context) => const CashierScreen(),
+          '/checkout': (context) => const CheckoutScreen(),
           '/transactions': (context) => const TransactionHistoryScreen(),
           '/transaction-detail': (context) => const TransactionDetailScreen(),
           '/stock': (context) => const StockScreen(),
+          '/product-form': (context) => const ProductFormScreen(),
           '/report': (context) => const ReportScreen(),
           '/settings': (context) => const SettingScreen(),
         },

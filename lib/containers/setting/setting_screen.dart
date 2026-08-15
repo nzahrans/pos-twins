@@ -890,6 +890,7 @@ class _SettingScreenState extends State<SettingScreen> {
                     const Divider(),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
+                      isExpanded: true,
                       initialValue: _cashRoundingType,
                       decoration: InputDecoration(
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
@@ -905,6 +906,21 @@ class _SettingScreenState extends State<SettingScreen> {
                           child: Text('000 - Ribuan'),
                         ),
                       ],
+                      selectedItemBuilder: (BuildContext context) {
+                        return [
+                          '00 - Ratusan',
+                          '000 - Ribuan',
+                        ].map((item) {
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              item,
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
+                            ),
+                          );
+                        }).toList();
+                      },
                       onChanged: (val) {
                         if (val != null) {
                           setState(() {

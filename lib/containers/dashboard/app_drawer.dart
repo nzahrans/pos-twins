@@ -167,45 +167,46 @@ class AppDrawer extends StatelessWidget {
   }) {
     final bool isActive = currentRoute == route;
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 4),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Material(
         color: isActive ? AppColors.primary.withOpacity(0.1) : Colors.transparent,
         borderRadius: BorderRadius.circular(12),
-      ),
-      child: ListTile(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-        leading: Icon(
-          isActive ? activeIcon : icon,
-          color: isActive ? AppColors.primary : AppColors.textLight,
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            color: isActive ? AppColors.primary : AppColors.textDark,
-            fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
-            fontSize: 14,
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
           ),
-        ),
-        onTap: () {
-          // Close drawer
-          Navigator.pop(context);
+          leading: Icon(
+            isActive ? activeIcon : icon,
+            color: isActive ? AppColors.primary : AppColors.textLight,
+          ),
+          title: Text(
+            title,
+            style: TextStyle(
+              color: isActive ? AppColors.primary : AppColors.textDark,
+              fontWeight: isActive ? FontWeight.bold : FontWeight.normal,
+              fontSize: 14,
+            ),
+          ),
+          onTap: () {
+            // Close drawer
+            Navigator.pop(context);
 
-          if (isActive) return;
+            if (isActive) return;
 
-          // Navigate to route
-          if (route == '/') {
-            Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
-          } else {
-            if (currentRoute == '/') {
-              Navigator.pushNamed(context, route);
+            // Navigate to route
+            if (route == '/') {
+              Navigator.pushNamedAndRemoveUntil(context, '/', (route) => false);
             } else {
-              Navigator.pushReplacementNamed(context, route);
+              if (currentRoute == '/') {
+                Navigator.pushNamed(context, route);
+              } else {
+                Navigator.pushReplacementNamed(context, route);
+              }
             }
-          }
-        },
+          },
+        ),
       ),
     );
   }

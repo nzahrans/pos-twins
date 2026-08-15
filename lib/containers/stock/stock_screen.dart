@@ -8,6 +8,8 @@ import '../../models/product_model.dart';
 import '../../cubit/product/product_cubit.dart';
 import '../../cubit/product/product_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
+import '../../env.dart';
+import 'product_form_screen.dart';
 import '../dashboard/app_drawer.dart';
 
 class StockScreen extends StatefulWidget {
@@ -42,9 +44,11 @@ class _StockScreenState extends State<StockScreen> {
           title: const Text('Manajemen Barang & Stok'),
           actions: [
             IconButton(
-              icon: const Icon(Icons.screen_rotation, color: AppColors.textDark),
+              icon:
+                  const Icon(Icons.screen_rotation, color: AppColors.textDark),
               onPressed: () {
-                final isPortrait = MediaQuery.of(context).orientation == Orientation.portrait;
+                final isPortrait =
+                    MediaQuery.of(context).orientation == Orientation.portrait;
                 if (isPortrait) {
                   SystemChrome.setPreferredOrientations([
                     DeviceOrientation.landscapeLeft,
@@ -64,7 +68,9 @@ class _StockScreenState extends State<StockScreen> {
             labelColor: AppColors.primary,
             unselectedLabelColor: AppColors.textLight,
             tabs: [
-              Tab(text: 'Daftar Barang', icon: Icon(Icons.inventory_2_outlined)),
+              Tab(
+                  text: 'Daftar Barang',
+                  icon: Icon(Icons.inventory_2_outlined)),
               Tab(text: 'Kategori', icon: Icon(Icons.category_outlined)),
             ],
           ),
@@ -100,7 +106,11 @@ class _StockScreenState extends State<StockScreen> {
               onPressed: () {
                 final int currentTab = DefaultTabController.of(context).index;
                 if (currentTab == 0) {
-                  _showProductFormDialog(context, state.categories);
+                  Navigator.pushNamed(
+                    context,
+                    '/product-form',
+                    arguments: ProductFormArgs(categories: state.categories),
+                  );
                 } else {
                   _showCategoryFormDialog(context);
                 }
@@ -148,6 +158,32 @@ class _StockScreenState extends State<StockScreen> {
             side: BorderSide(color: Colors.grey.shade200),
           ),
           child: ExpansionTile(
+            leading: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withOpacity(0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: (product.imagePath != null && product.imagePath!.isNotEmpty)
+                  ? ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.network(
+                        '${Env.baseUrlImage}${product.imagePath}',
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) => const Icon(
+                          Icons.inventory_2_outlined,
+                          color: AppColors.primary,
+                          size: 22,
+                        ),
+                      ),
+                    )
+                  : const Icon(
+                      Icons.inventory_2_outlined,
+                      color: AppColors.primary,
+                      size: 22,
+                    ),
+            ),
             title: Text(
               product.name,
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
@@ -155,8 +191,10 @@ class _StockScreenState extends State<StockScreen> {
             subtitle: Text(
               'Kategori: $categoryName • Stok: ${product.stock} ${product.unit}',
               style: TextStyle(
-                color: product.stock <= 5 ? AppColors.error : AppColors.textLight,
-                fontWeight: product.stock <= 5 ? FontWeight.bold : FontWeight.normal,
+                color:
+                    product.stock <= 5 ? AppColors.error : AppColors.textLight,
+                fontWeight:
+                    product.stock <= 5 ? FontWeight.bold : FontWeight.normal,
               ),
             ),
             trailing: Column(
@@ -186,7 +224,8 @@ class _StockScreenState extends State<StockScreen> {
                     if (product.sku != null && product.sku!.isNotEmpty) ...[
                       Text(
                         'SKU: ${product.sku}',
-                        style: const TextStyle(color: Colors.grey, fontSize: 12),
+                        style:
+                            const TextStyle(color: Colors.grey, fontSize: 12),
                       ),
                       const Spacer(),
                     ],
@@ -194,11 +233,19 @@ class _StockScreenState extends State<StockScreen> {
                       icon: const Icon(Icons.edit, size: 16),
                       label: const Text('Edit'),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         foregroundColor: AppColors.primary,
                       ),
                       onPressed: () {
-                        _showProductFormDialog(context, state.categories, product: product);
+                        Navigator.pushNamed(
+                          context,
+                          '/product-form',
+                          arguments: ProductFormArgs(
+                            product: product,
+                            categories: state.categories,
+                          ),
+                        );
                       },
                     ),
                     const SizedBox(width: 8),
@@ -206,7 +253,8 @@ class _StockScreenState extends State<StockScreen> {
                       icon: const Icon(Icons.delete, size: 16),
                       label: const Text('Hapus'),
                       style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         foregroundColor: AppColors.error,
                         side: const BorderSide(color: AppColors.error),
                       ),
@@ -227,7 +275,8 @@ class _StockScreenState extends State<StockScreen> {
   Widget _buildCategoriesTab(ProductLoaded state) {
     if (state.categories.isEmpty) {
       return const Center(
-        child: Text('Belum ada kategori.', style: TextStyle(color: Colors.grey)),
+        child:
+            Text('Belum ada kategori.', style: TextStyle(color: Colors.grey)),
       );
     }
 
@@ -237,10 +286,12 @@ class _StockScreenState extends State<StockScreen> {
       separatorBuilder: (context, index) => const Divider(height: 1),
       itemBuilder: (context, index) {
         final cat = state.categories[index];
-        final prodCount = state.products.where((p) => p.categoryId == cat.id).length;
+        final prodCount =
+            state.products.where((p) => p.categoryId == cat.id).length;
 
         return ListTile(
-          title: Text(cat.name, style: const TextStyle(fontWeight: FontWeight.bold)),
+          title: Text(cat.name,
+              style: const TextStyle(fontWeight: FontWeight.bold)),
           subtitle: Text('$prodCount produk terdaftar'),
           trailing: IconButton(
             icon: const Icon(Icons.delete_outline, color: AppColors.error),
@@ -248,181 +299,6 @@ class _StockScreenState extends State<StockScreen> {
               _showDeleteCategoryConfirmDialog(context, cat, prodCount);
             },
           ),
-        );
-      },
-    );
-  }
-
-  void _showProductFormDialog(
-    BuildContext context,
-    List<CategoryModel> categories, {
-    ProductModel? product,
-  }) {
-    final bool isEdit = product != null;
-    final formKey = GlobalKey<FormState>();
-
-    final TextEditingController nameCtrl = TextEditingController(text: product?.name ?? '');
-    final TextEditingController skuCtrl = TextEditingController(text: product?.sku ?? '');
-    final TextEditingController hppCtrl = TextEditingController(text: product?.hpp.toStringAsFixed(0) ?? '');
-    final TextEditingController priceCtrl = TextEditingController(text: product?.price.toStringAsFixed(0) ?? '');
-    final TextEditingController stockCtrl = TextEditingController(text: product?.stock.toString() ?? '');
-    int? selectedCatId = product?.categoryId ?? (categories.isNotEmpty ? categories.first.id : null);
-    String selectedUnit = product?.unit ?? 'pcs';
-
-    showDialog(
-      context: context,
-      builder: (context) {
-        return StatefulBuilder(
-          builder: (context, setState) {
-            return AlertDialog(
-              backgroundColor: Colors.white,
-              title: Text(isEdit ? 'Ubah Produk' : 'Tambah Produk Baru'),
-              content: SingleChildScrollView(
-                child: Form(
-                  key: formKey,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      TextFormField(
-                        controller: nameCtrl,
-                        decoration: const InputDecoration(labelText: 'Nama Produk *'),
-                        validator: (value) => value == null || value.trim().isEmpty ? 'Nama harus diisi' : null,
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: skuCtrl,
-                        decoration: const InputDecoration(labelText: 'SKU / Barcode (Opsional)'),
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: hppCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Harga Pokok (HPP) *', prefixText: 'Rp '),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) return 'Harus diisi';
-                                if (double.tryParse(value) == null) return 'Angka tidak valid';
-                                return null;
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: TextFormField(
-                              controller: priceCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Harga Jual *', prefixText: 'Rp '),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) return 'Harus diisi';
-                                if (double.tryParse(value) == null) return 'Angka tidak valid';
-                                return null;
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            flex: 3,
-                            child: TextFormField(
-                              controller: stockCtrl,
-                              keyboardType: TextInputType.number,
-                              decoration: const InputDecoration(labelText: 'Stok *'),
-                              validator: (value) {
-                                if (value == null || value.isEmpty) return 'Harus diisi';
-                                if (int.tryParse(value) == null) return 'Angka tidak valid';
-                                return null;
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            flex: 2,
-                            child: DropdownButtonFormField<String>(
-                              isExpanded: true,
-                              value: selectedUnit,
-                              decoration: const InputDecoration(labelText: 'Satuan'),
-                              items: const [
-                                DropdownMenuItem(value: 'pcs', child: Text('pcs')),
-                                DropdownMenuItem(value: 'kg', child: Text('kg')),
-                                DropdownMenuItem(value: 'gr', child: Text('gr')),
-                                DropdownMenuItem(value: 'liter', child: Text('liter')),
-                                DropdownMenuItem(value: 'ml', child: Text('ml')),
-                                DropdownMenuItem(value: 'box', child: Text('box')),
-                                DropdownMenuItem(value: 'pack', child: Text('pack')),
-                                DropdownMenuItem(value: 'sachet', child: Text('sachet')),
-                              ],
-                              onChanged: (val) {
-                                setState(() {
-                                  selectedUnit = val ?? 'pcs';
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      DropdownButtonFormField<int>(
-                        value: selectedCatId,
-                        decoration: const InputDecoration(labelText: 'Kategori'),
-                        items: categories.map((cat) {
-                          return DropdownMenuItem<int>(
-                            value: cat.id,
-                            child: Text(cat.name),
-                          );
-                        }).toList(),
-                        onChanged: (val) {
-                          setState(() {
-                            selectedCatId = val;
-                          });
-                        },
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Batal'),
-                ),
-                ElevatedButton(
-                  onPressed: () {
-                    if (formKey.currentState!.validate()) {
-                      final prod = ProductModel(
-                        id: product?.id,
-                        name: nameCtrl.text.trim(),
-                        sku: skuCtrl.text.trim().isEmpty ? null : skuCtrl.text.trim(),
-                        hpp: double.parse(hppCtrl.text),
-                        price: double.parse(priceCtrl.text),
-                        stock: int.parse(stockCtrl.text),
-                        categoryId: selectedCatId,
-                        imagePath: product?.imagePath,
-                        unit: selectedUnit,
-                      );
-
-                      if (isEdit) {
-                        context.read<ProductCubit>().editProduct(prod);
-                      } else {
-                        context.read<ProductCubit>().addProduct(prod);
-                      }
-
-                      // Refresh dashboard stats
-                      context.read<DashboardCubit>().loadDashboard();
-
-                      Navigator.pop(context);
-                    }
-                  },
-                  child: const Text('Simpan'),
-                ),
-              ],
-            );
-          },
         );
       },
     );
@@ -440,7 +316,6 @@ class _StockScreenState extends State<StockScreen> {
             autofocus: true,
             decoration: const InputDecoration(
               labelText: 'Nama Kategori',
-              hintText: 'Sembako, Minuman, Snack...',
             ),
           ),
           actions: [
@@ -455,7 +330,9 @@ class _StockScreenState extends State<StockScreen> {
               onPressed: () {
                 final name = _categoryNameController.text.trim();
                 if (name.isNotEmpty) {
-                  context.read<ProductCubit>().addCategory(CategoryModel(name: name));
+                  context
+                      .read<ProductCubit>()
+                      .addCategory(CategoryModel(name: name));
                   _categoryNameController.clear();
                   Navigator.pop(context);
                 }
@@ -475,7 +352,8 @@ class _StockScreenState extends State<StockScreen> {
         return AlertDialog(
           backgroundColor: Colors.white,
           title: const Text('Hapus Produk'),
-          content: Text('Apakah Anda yakin ingin menghapus "${product.name}" dari sistem?'),
+          content: Text(
+              'Apakah Anda yakin ingin menghapus "${product.name}" dari sistem?'),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
@@ -496,7 +374,8 @@ class _StockScreenState extends State<StockScreen> {
     );
   }
 
-  void _showDeleteCategoryConfirmDialog(BuildContext context, CategoryModel cat, int prodCount) {
+  void _showDeleteCategoryConfirmDialog(
+      BuildContext context, CategoryModel cat, int prodCount) {
     showDialog(
       context: context,
       builder: (context) {
