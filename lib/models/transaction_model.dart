@@ -3,6 +3,8 @@ class TransactionModel {
   final String invoiceNo;
   final double subtotal;
   final double discount;
+  final double tax;
+  final double rounding;
   final double total;
   final double paidAmount;
   final double changeAmount;
@@ -14,6 +16,8 @@ class TransactionModel {
     required this.invoiceNo,
     required this.subtotal,
     required this.discount,
+    this.tax = 0.0,
+    this.rounding = 0.0,
     required this.total,
     required this.paidAmount,
     required this.changeAmount,
@@ -27,6 +31,8 @@ class TransactionModel {
       'invoice_no': invoiceNo,
       'subtotal': subtotal,
       'discount': discount,
+      'tax': tax,
+      'rounding': rounding,
       'total': total,
       'paid_amount': paidAmount,
       'change_amount': changeAmount,
@@ -53,6 +59,16 @@ class TransactionModel {
           : map['discount'] == null
               ? 0.0
               : double.tryParse(map['discount'].toString()) ?? 0.0,
+      tax: map['tax'] is num
+          ? (map['tax'] as num).toDouble()
+          : map['tax'] == null
+              ? 0.0
+              : double.tryParse(map['tax'].toString()) ?? 0.0,
+      rounding: map['rounding'] is num
+          ? (map['rounding'] as num).toDouble()
+          : map['rounding'] == null
+              ? 0.0
+              : double.tryParse(map['rounding'].toString()) ?? 0.0,
       total: map['total'] is num
           ? (map['total'] as num).toDouble()
           : map['total'] == null

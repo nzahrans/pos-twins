@@ -1004,6 +1004,25 @@ class _CartPanelState extends State<CartPanel> {
     );
   }
 
+  double _calculateRoundedAmount(double amount, SettingsState settings) {
+    if (!settings.isCashRoundingEnabled || amount <= 0) {
+      return amount;
+    }
+    final bool isRibuan = settings.cashRoundingType.contains('000') || settings.cashRoundingType.toLowerCase().contains('ribuan');
+    final int step = isRibuan ? 1000 : 100;
+    final int threshold = settings.cashRoundingValue;
+    
+    final int intAmount = amount.round();
+    final int remainder = intAmount % step;
+    if (remainder == 0) return amount;
+    
+    if (remainder <= threshold) {
+      return (intAmount - remainder).toDouble();
+    } else {
+      return (intAmount - remainder + step).toDouble();
+    }
+  }
+
   void _showCheckoutDialog(BuildContext context, CashierState cashierState) {
     final TextEditingController cashController = TextEditingController();
     double currentPaid = 0;
@@ -1015,7 +1034,8 @@ class _CartPanelState extends State<CartPanel> {
     
     final double netAmount = cashierState.subtotal - cashierState.discount;
     final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
-    final double finalTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+    final double unroundedTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+    final double cashTotal = _calculateRoundedAmount(unroundedTotal, settingsState);
 
     // Get active payment methods from SettingsState
     final activeMethods = settingsState.paymentMethods;
@@ -1031,10 +1051,11 @@ class _CartPanelState extends State<CartPanel> {
     }
 
     String selectedPaymentMethod = availableOptions.first;
+    double effectiveTotal = selectedPaymentMethod == 'Tunai' ? cashTotal : unroundedTotal;
 
     // Set initial paid amount if first method is cashless
     if (selectedPaymentMethod != 'Tunai') {
-      currentPaid = finalTotal;
+      currentPaid = unroundedTotal;
     }
 
     showModalBottomSheet(
@@ -1047,8 +1068,9 @@ class _CartPanelState extends State<CartPanel> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            final double change = currentPaid - finalTotal;
-            final bool isSufficient = currentPaid >= finalTotal;
+            effectiveTotal = selectedPaymentMethod == 'Tunai' ? cashTotal : unroundedTotal;
+            final double change = currentPaid - effectiveTotal;
+            final bool isSufficient = currentPaid >= effectiveTotal;
 
             return Padding(
               padding: EdgeInsets.only(
@@ -1079,12 +1101,22 @@ class _CartPanelState extends State<CartPanel> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Total Tagihan:',
-                          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Total Tagihan:',
+                              style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
+                            ),
+                            if (selectedPaymentMethod == 'Tunai' && settingsState.isCashRoundingEnabled && cashTotal != unroundedTotal)
+                              Text(
+                                '(Dibulatkan dari ${CurrencyFormatter.format(unroundedTotal)})',
+                                style: const TextStyle(fontSize: 11, color: AppColors.textLight, fontStyle: FontStyle.italic),
+                              ),
+                          ],
                         ),
                         Text(
-                          CurrencyFormatter.format(finalTotal),
+                          CurrencyFormatter.format(effectiveTotal),
                           style: const TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
@@ -1116,10 +1148,11 @@ class _CartPanelState extends State<CartPanel> {
                           if (selected) {
                             setModalState(() {
                               selectedPaymentMethod = method;
+                              effectiveTotal = method == 'Tunai' ? cashTotal : unroundedTotal;
                               // If payment method is cashless, auto-fill paid amount = total
                               if (method != 'Tunai') {
-                                currentPaid = finalTotal;
-                                cashController.text = finalTotal.toStringAsFixed(0);
+                                currentPaid = effectiveTotal;
+                                cashController.text = effectiveTotal.toStringAsFixed(0);
                               } else {
                                 currentPaid = 0;
                                 cashController.clear();
@@ -1170,17 +1203,17 @@ class _CartPanelState extends State<CartPanel> {
                         // Uang pas
                         _buildQuickCashButton(
                           label: 'Uang Pas',
-                          amount: finalTotal,
+                          amount: effectiveTotal,
                           onPressed: () {
-                            cashController.text = finalTotal.toStringAsFixed(0);
+                            cashController.text = effectiveTotal.toStringAsFixed(0);
                             setModalState(() {
-                              currentPaid = finalTotal;
+                              currentPaid = effectiveTotal;
                             });
                           },
                         ),
                         // Nominal templates
                         ...[10000, 20000, 50000, 100000].map((nominal) {
-                          if (nominal < finalTotal) return const SizedBox.shrink();
+                          if (nominal < effectiveTotal) return const SizedBox.shrink();
                           return _buildQuickCashButton(
                             label: CurrencyFormatter.formatInt(nominal),
                             amount: nominal.toDouble(),
@@ -1231,7 +1264,7 @@ class _CartPanelState extends State<CartPanel> {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              'Pembayaran via $selectedPaymentMethod sebesar ${CurrencyFormatter.format(finalTotal)} akan langsung tercatat lunas.',
+                              'Pembayaran via $selectedPaymentMethod sebesar ${CurrencyFormatter.format(effectiveTotal)} akan langsung tercatat lunas.',
                               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: AppColors.textDark),
                             ),
                           ),
@@ -1253,10 +1286,12 @@ class _CartPanelState extends State<CartPanel> {
                           ? () {
                               Navigator.pop(context); // close bottom sheet
                               context.read<CashierCubit>().setPaidAmount(currentPaid);
+                              final double roundingAmount = selectedPaymentMethod == 'Tunai' ? (cashTotal - unroundedTotal) : 0.0;
                               context.read<CashierCubit>().checkout(
                                 selectedPaymentMethod,
                                 taxRate: taxRate,
                                 isTaxEnabled: isTaxEnabled,
+                                rounding: roundingAmount,
                               );
                             }
                           : null,

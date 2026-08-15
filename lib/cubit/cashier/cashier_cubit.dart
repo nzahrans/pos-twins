@@ -105,6 +105,7 @@ class CashierCubit extends Cubit<CashierState> {
     String paymentMethod, {
     double taxRate = 0.0,
     bool isTaxEnabled = false,
+    double rounding = 0.0,
   }) async {
     if (state.cartItems.isEmpty) return;
 
@@ -113,18 +114,20 @@ class CashierCubit extends Cubit<CashierState> {
     try {
       final now = DateTime.now();
       final dateStr = DateFormat('yyyyMMdd').format(now);
-      final timeStr = DateFormat('HHmmss').format(now);
-      final invoiceNo = 'TRX-$dateStr-$timeStr';
+      final invoiceNo = 'TRX-$dateStr-001';
 
       final double netAmount = state.subtotal - state.discount;
       final double taxAmount = isTaxEnabled ? (netAmount * (taxRate / 100)) : 0.0;
-      final double finalTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+      final double unroundedTotal = (netAmount + taxAmount) < 0 ? 0.0 : (netAmount + taxAmount);
+      final double finalTotal = (unroundedTotal + rounding) < 0 ? 0.0 : (unroundedTotal + rounding);
       final double finalChangeAmount = state.paidAmount - finalTotal < 0 ? 0.0 : state.paidAmount - finalTotal;
 
       final transaction = TransactionModel(
         invoiceNo: invoiceNo,
         subtotal: state.subtotal,
         discount: state.discount,
+        tax: taxAmount,
+        rounding: rounding,
         total: finalTotal,
         paidAmount: state.paidAmount,
         changeAmount: finalChangeAmount,

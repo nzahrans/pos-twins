@@ -72,6 +72,8 @@ class DbHelper {
         invoice_no $textType UNIQUE,
         subtotal $doubleType,
         discount $doubleType,
+        tax $doubleType,
+        rounding $doubleType,
         total $doubleType,
         paid_amount $doubleType,
         change_amount $doubleType,

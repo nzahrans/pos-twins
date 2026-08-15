@@ -222,10 +222,22 @@ class _TransactionHistoryScreenState extends State<TransactionHistoryScreen> {
                 }
 
                 if (state is ReportLoaded) {
-                  // Filter transactions based on search query
+                  // Filter and sort transactions based on search query and ID/sequence descending
                   final filteredTransactions = state.transactions.where((trx) {
                     return trx.invoiceNo.toLowerCase().contains(_searchQuery.toLowerCase());
                   }).toList();
+
+                  filteredTransactions.sort((a, b) {
+                    if (a.id != null && b.id != null) {
+                      return b.id!.compareTo(a.id!);
+                    }
+                    final seqA = int.tryParse(a.invoiceNo.split('-').last) ?? 0;
+                    final seqB = int.tryParse(b.invoiceNo.split('-').last) ?? 0;
+                    if (seqA != seqB) {
+                      return seqB.compareTo(seqA);
+                    }
+                    return b.createdAt.compareTo(a.createdAt);
+                  });
 
                   return RefreshIndicator(
                     onRefresh: () => context.read<ReportCubit>().loadReports(start: _startDate, end: _endDate),
