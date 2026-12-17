@@ -26,6 +26,7 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
     detectionSpeed: DetectionSpeed.normal,
     detectionTimeoutMs: 250,
     facing: CameraFacing.back,
+    // Hanya barcode 1D produk — QR sengaja dikecualikan agar tidak salah scan
     formats: const [
       BarcodeFormat.ean13,
       BarcodeFormat.ean8,
@@ -33,7 +34,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
       BarcodeFormat.upcE,
       BarcodeFormat.code128,
       BarcodeFormat.code39,
-      BarcodeFormat.qrCode,
+      BarcodeFormat.code93,
+      BarcodeFormat.codabar,
+      BarcodeFormat.itf,
     ],
   );
 

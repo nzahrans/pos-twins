@@ -111,6 +111,17 @@ class _CashierScreenState extends State<CashierScreen> {
       if (!mounted) return;
 
       if (result != null) {
+        if (result.product.categoryId == null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                '"${result.product.name}" belum punya kategori. Atur di Stok → Kategori.',
+              ),
+              backgroundColor: Colors.orange,
+            ),
+          );
+          return;
+        }
         context.read<CashierCubit>().addToCart(
               result.product,
               sellUnit: result.sellUnit,
@@ -179,11 +190,6 @@ class _CashierScreenState extends State<CashierScreen> {
           appBar: AppBar(
             title: const Text('Kasir posTWINS'),
             actions: [
-              IconButton(
-                icon: const Icon(Icons.qr_code_scanner, color: AppColors.textDark),
-                tooltip: 'Scan barcode',
-                onPressed: _barcodeBusy ? null : _openCameraScanner,
-              ),
               BlocBuilder<PendingCubit, PendingState>(
                 builder: (context, pendingState) {
                   return Stack(
@@ -268,7 +274,11 @@ class _CashierScreenState extends State<CashierScreen> {
                 }
 
                 if (prodState is ProductLoaded) {
-                  final filteredProducts = prodState.products.where((p) {
+                  // Produk tanpa kategori tidak ditampilkan di kasir
+                  final catalogProducts = prodState.products
+                      .where((p) => p.categoryId != null)
+                      .toList();
+                  final filteredProducts = catalogProducts.where((p) {
                     final matchSearch = p.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
                         (p.sku?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false);
                     final matchCat = _selectedCategoryId == null || p.categoryId == _selectedCategoryId;
@@ -300,8 +310,13 @@ class _CashierScreenState extends State<CashierScreen> {
               },
             ),
           ),
-          floatingActionButton: (!isLandscape && cashierState.cartItems.isNotEmpty)
-              ? FloatingActionButton.extended(
+          floatingActionButton: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              if (!isLandscape && cashierState.cartItems.isNotEmpty) ...[
+                FloatingActionButton.extended(
+                  heroTag: 'cashier_cart_fab',
                   onPressed: () {
                     Navigator.of(context).push(
                       MaterialPageRoute(
@@ -321,8 +336,27 @@ class _CashierScreenState extends State<CashierScreen> {
                     'Keranjang (${cashierState.cartItems.fold(0, (sum, item) => sum + item.qty)})',
                     style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
                   ),
-                )
-              : null,
+                ),
+                const SizedBox(height: 12),
+              ],
+              FloatingActionButton(
+                heroTag: 'cashier_scan_fab',
+                onPressed: _barcodeBusy ? null : _openCameraScanner,
+                backgroundColor: AppColors.accent,
+                tooltip: 'Scan barcode',
+                child: _barcodeBusy
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.qr_code_scanner, color: Colors.white),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -330,7 +364,6 @@ class _CashierScreenState extends State<CashierScreen> {
 
   Widget _buildProductsPanel(ProductLoaded prodState, List<ProductModel> filteredProducts) {
     final categories = prodState.categories;
-    final uncategorizedCount = prodState.products.where((p) => p.categoryId == null).length;
 
     return Padding(
       padding: const EdgeInsets.all(12.0),
@@ -401,7 +434,7 @@ class _CashierScreenState extends State<CashierScreen> {
           // Layout display based on selection
           Expanded(
             child: _showCategoriesFirst
-                ? _buildCategoryFirstView(prodState, filteredProducts, categories, uncategorizedCount)
+                ? _buildCategoryFirstView(prodState, filteredProducts, categories)
                 : _buildDirectProductView(prodState, filteredProducts),
           ),
         ],
@@ -445,7 +478,6 @@ class _CashierScreenState extends State<CashierScreen> {
     ProductLoaded prodState,
     List<ProductModel> filteredProducts,
     List<CategoryModel> categories,
-    int uncategorizedCount,
   ) {
     // If user is searching, bypass category grid and show matching products directly (UX improvement)
     if (_searchQuery.isNotEmpty) {
@@ -508,21 +540,23 @@ class _CashierScreenState extends State<CashierScreen> {
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: ListView.builder(
-              itemCount: categories.length + (uncategorizedCount > 0 ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index < categories.length) {
-                  final cat = categories[index];
-                  final count = prodState.products.where((p) => p.categoryId == cat.id).length;
-                  return _buildCategoryListItem(cat, count);
-                } else {
-                  return _buildCategoryListItem(
-                    CategoryModel(id: null, name: 'Lain-lain'),
-                    uncategorizedCount,
-                  );
-                }
-              },
-            ),
+            child: categories.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Belum ada kategori. Atur di Stok → Kategori.',
+                      style: TextStyle(color: Colors.grey),
+                    ),
+                  )
+                : ListView.builder(
+                    itemCount: categories.length,
+                    itemBuilder: (context, index) {
+                      final cat = categories[index];
+                      final count = prodState.products
+                          .where((p) => p.categoryId == cat.id)
+                          .length;
+                      return _buildCategoryListItem(cat, count);
+                    },
+                  ),
           ),
         ],
       );
@@ -823,7 +857,7 @@ class _CashierScreenState extends State<CashierScreen> {
                         decoration: BoxDecoration(
                           color: isOutOfStock
                               ? AppColors.error.withOpacity(0.1)
-                              : product.stock <= 5
+                              : product.isLowStock
                                   ? AppColors.yellow.withOpacity(0.1)
                                   : Colors.grey.shade100,
                           borderRadius: BorderRadius.circular(4),
@@ -835,7 +869,7 @@ class _CashierScreenState extends State<CashierScreen> {
                             fontWeight: FontWeight.bold,
                             color: isOutOfStock
                                 ? AppColors.error
-                                : product.stock <= 5
+                                : product.isLowStock
                                     ? AppColors.yellow
                                     : Colors.grey.shade700,
                           ),
@@ -1233,40 +1267,43 @@ class _CartPanelState extends State<CartPanel> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Checkout Button
+                      // Hanya Simpan (pending) + Bayar — tanpa Batal agar tidak overflow
                       Row(
                         children: [
                           Expanded(
                             child: OutlinedButton.icon(
-                              onPressed: () {
-                                _showHoldCartDialog(context);
-                              },
+                              onPressed: () => _showHoldCartDialog(context),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: Colors.orange.shade800,
                                 side: BorderSide(color: Colors.orange.shade400),
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 10),
                               ),
-                              icon: const Icon(Icons.pause_circle_outline, size: 16),
-                              label: const Text('Pending', style: TextStyle(fontSize: 12)),
+                              icon: const Icon(Icons.pause_circle_outline, size: 20),
+                              label: const Text(
+                                'Simpan',
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () {
-                                context.read<CashierCubit>().clearCart();
-                                _discountController.clear();
-                              },
-                              child: const Text('Batal', style: TextStyle(fontSize: 12)),
-                            ),
-                          ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
                             flex: 2,
                             child: ElevatedButton(
                               onPressed: () {
                                 Navigator.pushNamed(context, '/checkout');
                               },
-                              child: const Text('Proses Bayar', style: TextStyle(fontWeight: FontWeight.bold)),
+                              style: ElevatedButton.styleFrom(
+                                minimumSize: const Size(0, 48),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              ),
+                              child: const Text(
+                                'Bayar',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                                maxLines: 1,
+                                softWrap: false,
+                              ),
                             ),
                           ),
                         ],

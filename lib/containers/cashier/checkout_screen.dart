@@ -602,15 +602,20 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                         Expanded(
                           child: Row(
                             children: [
-                              Flexible(
-                                child: Text(
-                                  CurrencyFormatter.format(enteredAmount),
-                                  style: const TextStyle(
-                                    fontSize: 24,
-                                    fontWeight: FontWeight.w900,
-                                    color: AppColors.textDark,
+                              Expanded(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(
+                                    CurrencyFormatter.format(enteredAmount),
+                                    style: const TextStyle(
+                                      fontSize: 24,
+                                      fontWeight: FontWeight.w900,
+                                      color: AppColors.textDark,
+                                    ),
+                                    maxLines: 1,
+                                    softWrap: false,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (rawInput != "0") ...[
@@ -625,24 +630,32 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                             ],
                           ),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              isEnough ? 'Kembalian:' : 'Kekurangan:',
-                              style: const TextStyle(fontSize: 11, color: AppColors.textLight),
-                            ),
-                            Text(
-                              isEnough
-                                  ? CurrencyFormatter.format(change)
-                                  : '- ${CurrencyFormatter.format(deficit)}',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: isEnough ? AppColors.green : AppColors.error,
+                        Flexible(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                isEnough ? 'Kembalian:' : 'Kekurangan:',
+                                style: const TextStyle(fontSize: 11, color: AppColors.textLight),
                               ),
-                            ),
-                          ],
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  isEnough
+                                      ? CurrencyFormatter.format(change)
+                                      : '- ${CurrencyFormatter.format(deficit)}',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: isEnough ? AppColors.green : AppColors.error,
+                                  ),
+                                  maxLines: 1,
+                                  softWrap: false,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ],
                     ),
