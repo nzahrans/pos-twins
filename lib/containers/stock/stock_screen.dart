@@ -9,7 +9,10 @@ import '../../cubit/product/product_cubit.dart';
 import '../../cubit/product/product_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../env.dart';
+import '../../services/products_provider.dart';
+import '../../services/barcode_catalog_provider.dart';
 import 'product_form_screen.dart';
+import '../cashier/barcode_scanner_screen.dart';
 import '../dashboard/app_drawer.dart';
 
 class StockScreen extends StatefulWidget {
@@ -21,6 +24,7 @@ class StockScreen extends StatefulWidget {
 
 class _StockScreenState extends State<StockScreen> {
   final TextEditingController _categoryNameController = TextEditingController();
+  bool _barcodeBusy = false;
 
   @override
   void initState() {
@@ -32,6 +36,129 @@ class _StockScreenState extends State<StockScreen> {
   void dispose() {
     _categoryNameController.dispose();
     super.dispose();
+  }
+
+  Future<void> _showAddProductOptions(List<CategoryModel> categories) async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Padding(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Tambah Barang',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.edit_note, color: AppColors.primary),
+                title: const Text('Isi form manual'),
+                subtitle: const Text('Ketik nama, harga, stok, dan kapasitas jual'),
+                onTap: () => Navigator.pop(ctx, 'manual'),
+              ),
+              ListTile(
+                leading: const Icon(Icons.qr_code_scanner, color: AppColors.primary),
+                title: const Text('Scan barcode'),
+                subtitle: const Text('Cari di stok; jika belum ada, lanjut isi form'),
+                onTap: () => Navigator.pop(ctx, 'scan'),
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (!mounted || choice == null) return;
+
+    if (choice == 'manual') {
+      await Navigator.pushNamed(
+        context,
+        '/product-form',
+        arguments: ProductFormArgs(categories: categories),
+      );
+      if (mounted) context.read<ProductCubit>().loadProducts();
+      return;
+    }
+
+    if (choice == 'scan') {
+      await _scanForAddProduct(categories);
+    }
+  }
+
+  Future<void> _scanForAddProduct(List<CategoryModel> categories) async {
+    if (_barcodeBusy) return;
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const BarcodeScannerScreen(requireConfirmation: true),
+      ),
+    );
+    if (!mounted || code == null || code.isEmpty) return;
+
+    setState(() => _barcodeBusy = true);
+    try {
+      final result = await ProductsProvider.getByBarcode(code);
+      if (!mounted) return;
+
+      if (result != null) {
+        final openEdit = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Barang sudah ada'),
+            content: Text(
+              '"${result.product.name}" sudah terdaftar '
+              '(${result.sellUnit.name}).\n\nBuka form edit?',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Tutup'),
+              ),
+              ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Edit Barang'),
+              ),
+            ],
+          ),
+        );
+        if (openEdit == true && mounted) {
+          await Navigator.pushNamed(
+            context,
+            '/product-form',
+            arguments: ProductFormArgs(
+              product: result.product,
+              categories: categories,
+            ),
+          );
+          if (mounted) context.read<ProductCubit>().loadProducts();
+        }
+        return;
+      }
+
+      // Lookup nama dari katalog publik sebelum buka form
+      final catalog = await BarcodeCatalogProvider.lookup(code);
+      if (!mounted) return;
+
+      await Navigator.pushNamed(
+        context,
+        '/product-form',
+        arguments: ProductFormArgs(
+          categories: categories,
+          prefilledBarcode: code,
+          prefilledName: catalog?.suggestedName,
+        ),
+      );
+      if (mounted) context.read<ProductCubit>().loadProducts();
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
   }
 
   @override
@@ -103,19 +230,27 @@ class _StockScreenState extends State<StockScreen> {
             return FloatingActionButton(
               backgroundColor: AppColors.primary,
               foregroundColor: Colors.white,
-              onPressed: () {
-                final int currentTab = DefaultTabController.of(context).index;
-                if (currentTab == 0) {
-                  Navigator.pushNamed(
-                    context,
-                    '/product-form',
-                    arguments: ProductFormArgs(categories: state.categories),
-                  );
-                } else {
-                  _showCategoryFormDialog(context);
-                }
-              },
-              child: const Icon(Icons.add),
+              onPressed: _barcodeBusy
+                  ? null
+                  : () {
+                      final int currentTab =
+                          DefaultTabController.of(context).index;
+                      if (currentTab == 0) {
+                        _showAddProductOptions(state.categories);
+                      } else {
+                        _showCategoryFormDialog(context);
+                      }
+                    },
+              child: _barcodeBusy
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Icon(Icons.add),
             );
           },
         ),
@@ -222,14 +357,17 @@ class _StockScreenState extends State<StockScreen> {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
-                    if (product.sku != null && product.sku!.isNotEmpty) ...[
-                      Text(
-                        'SKU: ${product.sku}',
-                        style:
-                            const TextStyle(color: Colors.grey, fontSize: 12),
+                    if (product.sku != null && product.sku!.isNotEmpty)
+                      Expanded(
+                        child: Text(
+                          'SKU: ${product.sku}',
+                          style: const TextStyle(
+                              color: Colors.grey, fontSize: 12),
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ),
-                      const Spacer(),
-                    ],
+                    if (product.sku != null && product.sku!.isNotEmpty)
+                      const SizedBox(width: 8),
                     OutlinedButton.icon(
                       icon: const Icon(Icons.edit, size: 16),
                       label: const Text('Edit'),
