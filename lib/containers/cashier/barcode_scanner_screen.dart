@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import '../../utilities/themes.dart';
 
-class BarcodeScannerPage extends StatefulWidget {
-  const BarcodeScannerPage({super.key});
+class BarcodeScannerScreen extends StatefulWidget {
+  const BarcodeScannerScreen({super.key});
 
   @override
-  State<BarcodeScannerPage> createState() => _BarcodeScannerPageState();
+  State<BarcodeScannerScreen> createState() => _BarcodeScannerScreenState();
 }
 
-class _BarcodeScannerPageState extends State<BarcodeScannerPage> {
+class _BarcodeScannerScreenState extends State<BarcodeScannerScreen> {
   bool _handled = false;
   final MobileScannerController _controller = MobileScannerController(
     detectionSpeed: DetectionSpeed.noDuplicates,

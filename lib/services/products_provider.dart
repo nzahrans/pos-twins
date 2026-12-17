@@ -1,12 +1,12 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import '../models/product_model.dart';
-import '../models/product_sell_unit.dart';
+import '../models/product_sell_unit_model.dart';
 import 'config.dart';
 
 class BarcodeLookupResult {
   final ProductModel product;
-  final ProductSellUnit sellUnit;
+  final ProductSellUnitModel sellUnit;
 
   BarcodeLookupResult({required this.product, required this.sellUnit});
 }
@@ -40,9 +40,9 @@ class ProductsProvider {
         final data = response.data;
         if (data['success'] == 1 && data['product'] != null) {
           final product = ProductModel.fromMap(Map<String, dynamic>.from(data['product'] as Map));
-          ProductSellUnit unit;
+          ProductSellUnitModel unit;
           if (data['matched_sell_unit'] != null) {
-            unit = ProductSellUnit.fromMap(
+            unit = ProductSellUnitModel.fromMap(
               Map<String, dynamic>.from(data['matched_sell_unit'] as Map),
             );
           } else {

@@ -1,4 +1,4 @@
-import 'product_sell_unit.dart';
+import 'product_sell_unit_model.dart';
 
 class ProductModel {
   final int? id;
@@ -11,7 +11,7 @@ class ProductModel {
   final String? imagePath;
   final String unit;
   final String baseUnit;
-  final List<ProductSellUnit> sellUnits;
+  final List<ProductSellUnitModel> sellUnits;
 
   ProductModel({
     this.id,
@@ -27,9 +27,9 @@ class ProductModel {
     this.sellUnits = const [],
   });
 
-  ProductSellUnit get defaultSellUnit {
+  ProductSellUnitModel get defaultSellUnit {
     if (sellUnits.isEmpty) {
-      return ProductSellUnit(
+      return ProductSellUnitModel(
         name: unit,
         barcode: sku,
         conversionToBase: 1,
@@ -62,10 +62,10 @@ class ProductModel {
   }
 
   factory ProductModel.fromMap(Map<String, dynamic> map) {
-    List<ProductSellUnit> units = [];
+    List<ProductSellUnitModel> units = [];
     if (map['sell_units'] is List) {
       units = (map['sell_units'] as List)
-          .map((e) => ProductSellUnit.fromMap(Map<String, dynamic>.from(e as Map)))
+          .map((e) => ProductSellUnitModel.fromMap(Map<String, dynamic>.from(e as Map)))
           .toList();
     }
 
@@ -80,7 +80,7 @@ class ProductModel {
 
     if (units.isEmpty) {
       units = [
-        ProductSellUnit(
+        ProductSellUnitModel(
           name: unit,
           barcode: sku,
           conversionToBase: 1,
@@ -129,7 +129,7 @@ class ProductModel {
     String? imagePath,
     String? unit,
     String? baseUnit,
-    List<ProductSellUnit>? sellUnits,
+    List<ProductSellUnitModel>? sellUnits,
   }) {
     return ProductModel(
       id: id ?? this.id,

@@ -10,7 +10,7 @@ import '../../cubit/settings/settings_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../cubit/pending/pending_cubit.dart';
 import '../../models/transaction_model.dart';
-import '../../services/printer_service.dart';
+import '../../services/printer_provider.dart';
 import '../../services/settings_provider.dart';
 import 'package:intl/intl.dart';
 
@@ -106,10 +106,10 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           // Auto-print if configured (best-effort)
           () async {
             try {
-              final cfg = await PrinterService.instance.loadConfig();
+              final cfg = await PrinterProvider.instance.loadConfig();
               if (!cfg.isEnabled || !cfg.autoPrint) return;
               final store = await SettingsProvider.getSettings();
-              await PrinterService.instance.printTransaction(
+              await PrinterProvider.instance.printTransaction(
                 transaction: draftTx,
                 details: cartSnapshot,
                 storeSettings: store,

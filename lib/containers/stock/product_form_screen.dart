@@ -6,7 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../utilities/themes.dart';
 import '../../models/category_model.dart';
 import '../../models/product_model.dart';
-import '../../models/product_sell_unit.dart';
+import '../../models/product_sell_unit_model.dart';
 import '../../cubit/product/product_cubit.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../env.dart';
@@ -118,7 +118,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     }
   }
 
-  _SellUnitEditors _editorFromUnit(ProductSellUnit u) {
+  _SellUnitEditors _editorFromUnit(ProductSellUnitModel u) {
     return _SellUnitEditors(
       nameCtrl: TextEditingController(text: u.name),
       barcodeCtrl: TextEditingController(text: u.barcode ?? ''),
@@ -581,10 +581,10 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       imagePathToSave = uploadedPath;
     }
 
-    final sellUnits = <ProductSellUnit>[];
+    final sellUnits = <ProductSellUnitModel>[];
     for (var i = 0; i < _unitEditors.length; i++) {
       final ed = _unitEditors[i];
-      sellUnits.add(ProductSellUnit(
+      sellUnits.add(ProductSellUnitModel(
         name: ed.nameCtrl.text.trim(),
         barcode: ed.barcodeCtrl.text.trim().isEmpty ? null : ed.barcodeCtrl.text.trim(),
         conversionToBase: double.parse(ed.conversionCtrl.text),

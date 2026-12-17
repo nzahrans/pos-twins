@@ -41,9 +41,9 @@ class DiscoveredPrinter {
   });
 }
 
-class PrinterService {
-  PrinterService._();
-  static final PrinterService instance = PrinterService._();
+class PrinterProvider {
+  PrinterProvider._();
+  static final PrinterProvider instance = PrinterProvider._();
 
   final PrinterManager _manager = PrinterManager.instance;
   StreamSubscription? _scanSub;

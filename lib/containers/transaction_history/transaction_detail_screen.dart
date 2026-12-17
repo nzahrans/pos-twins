@@ -9,7 +9,7 @@ import '../../models/transaction_model.dart';
 import '../../models/transaction_detail_model.dart';
 import '../../cubit/report/report_cubit.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
-import '../../services/printer_service.dart';
+import '../../services/printer_provider.dart';
 import '../../services/settings_provider.dart';
 
 class TransactionDetailScreen extends StatelessWidget {
@@ -22,7 +22,7 @@ class TransactionDetailScreen extends StatelessWidget {
   ) async {
     try {
       final store = await SettingsProvider.getSettings();
-      await PrinterService.instance.printTransaction(
+      await PrinterProvider.instance.printTransaction(
         transaction: trx,
         details: details,
         storeSettings: store,

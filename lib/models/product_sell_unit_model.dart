@@ -1,4 +1,4 @@
-class ProductSellUnit {
+class ProductSellUnitModel {
   final int? id;
   final int? productId;
   final String name;
@@ -9,7 +9,7 @@ class ProductSellUnit {
   final bool isDefault;
   final int sortOrder;
 
-  ProductSellUnit({
+  ProductSellUnitModel({
     this.id,
     this.productId,
     required this.name,
@@ -35,8 +35,8 @@ class ProductSellUnit {
     };
   }
 
-  factory ProductSellUnit.fromMap(Map<String, dynamic> map) {
-    return ProductSellUnit(
+  factory ProductSellUnitModel.fromMap(Map<String, dynamic> map) {
+    return ProductSellUnitModel(
       id: map['id'] is int
           ? map['id'] as int
           : map['id'] == null
@@ -67,7 +67,7 @@ class ProductSellUnit {
     );
   }
 
-  ProductSellUnit copyWith({
+  ProductSellUnitModel copyWith({
     int? id,
     int? productId,
     String? name,
@@ -79,7 +79,7 @@ class ProductSellUnit {
     int? sortOrder,
     bool clearBarcode = false,
   }) {
-    return ProductSellUnit(
+    return ProductSellUnitModel(
       id: id ?? this.id,
       productId: productId ?? this.productId,
       name: name ?? this.name,

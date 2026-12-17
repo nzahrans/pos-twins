@@ -4,7 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
 import '../../models/product_model.dart';
-import '../../models/product_sell_unit.dart';
+import '../../models/product_sell_unit_model.dart';
 import '../../models/category_model.dart';
 import '../../cubit/product/product_cubit.dart';
 import '../../cubit/product/product_state.dart';
@@ -21,7 +21,7 @@ import '../../services/transactions_provider.dart';
 import '../../services/products_provider.dart';
 import '../../env.dart';
 import '../stock/product_form_screen.dart';
-import 'barcode_scanner_page.dart';
+import 'barcode_scanner_screen.dart';
 
 class CashierScreen extends StatefulWidget {
   const CashierScreen({super.key});
@@ -93,7 +93,7 @@ class _CashierScreenState extends State<CashierScreen> {
   Future<void> _openCameraScanner() async {
     final code = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
+      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
     );
     if (code != null && code.isNotEmpty) {
       await _handleBarcode(code);
@@ -677,7 +677,7 @@ class _CashierScreenState extends State<CashierScreen> {
       return;
     }
 
-    final selected = await showModalBottomSheet<ProductSellUnit>(
+    final selected = await showModalBottomSheet<ProductSellUnitModel>(
       context: context,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),

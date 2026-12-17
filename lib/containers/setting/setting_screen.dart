@@ -7,7 +7,7 @@ import '../../cubit/settings/settings_cubit.dart';
 import '../../cubit/settings/settings_state.dart';
 import '../../utilities/themes.dart';
 import '../../env.dart';
-import '../../services/printer_service.dart';
+import '../../services/printer_provider.dart';
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -87,7 +87,7 @@ class _SettingScreenState extends State<SettingScreen> {
   }
 
   Future<void> _loadPrinterConfig() async {
-    final cfg = await PrinterService.instance.loadConfig();
+    final cfg = await PrinterProvider.instance.loadConfig();
     if (!mounted) return;
     setState(() {
       _printerType = cfg.type;
@@ -118,7 +118,7 @@ class _SettingScreenState extends State<SettingScreen> {
       _bluetoothDevices = [];
     });
     try {
-      final devices = await PrinterService.instance.scanBluetooth();
+      final devices = await PrinterProvider.instance.scanBluetooth();
       if (!mounted) return;
       setState(() {
         _bluetoothDevices = devices;
@@ -145,7 +145,7 @@ class _SettingScreenState extends State<SettingScreen> {
   }
 
   Future<void> _persistPrinterConfig() async {
-    await PrinterService.instance.saveConfig(PrinterConfig(
+    await PrinterProvider.instance.saveConfig(PrinterConfig(
       type: _printerType,
       btName: _selectedBluetoothPrinter,
       btAddress: _selectedBluetoothAddress,
@@ -218,7 +218,7 @@ class _SettingScreenState extends State<SettingScreen> {
   Future<void> _testPrint() async {
     try {
       await _persistPrinterConfig();
-      await PrinterService.instance.testPrint();
+      await PrinterProvider.instance.testPrint();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(

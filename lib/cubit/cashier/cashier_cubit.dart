@@ -3,7 +3,7 @@ import 'package:intl/intl.dart';
 import '../../services/transactions_provider.dart';
 import '../../helpers/db_helper.dart';
 import '../../models/product_model.dart';
-import '../../models/product_sell_unit.dart';
+import '../../models/product_sell_unit_model.dart';
 import '../../models/transaction_model.dart';
 import '../../models/transaction_detail_model.dart';
 import 'cashier_state.dart';
@@ -17,7 +17,7 @@ class CashierCubit extends Cubit<CashierState> {
     return item.sellUnitId == sellUnitId;
   }
 
-  void addToCart(ProductModel product, {ProductSellUnit? sellUnit}) {
+  void addToCart(ProductModel product, {ProductSellUnitModel? sellUnit}) {
     final unit = sellUnit ?? product.defaultSellUnit;
     final available = unit.availableQty(product.stock);
     if (available <= 0) return;
