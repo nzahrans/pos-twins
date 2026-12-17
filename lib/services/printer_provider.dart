@@ -233,39 +233,70 @@ class PrinterProvider {
     return bytes;
   }
 
+  PrinterType _typeOf(PrinterConfig config) {
+    return config.type == 'lan' ? PrinterType.network : PrinterType.bluetooth;
+  }
+
   Future<void> _connect(PrinterConfig config) async {
     if (config.type == 'bluetooth') {
       if (config.btAddress == null || config.btAddress!.isEmpty) {
         throw Exception('Printer Bluetooth belum dipilih');
       }
-      await _manager.connect(
+      // Putuskan koneksi lama dulu agar tidak bentrok
+      try {
+        await _manager.disconnect(type: PrinterType.bluetooth);
+      } catch (_) {}
+      await Future.delayed(const Duration(milliseconds: 300));
+
+      final ok = await _manager.connect(
         type: PrinterType.bluetooth,
         model: BluetoothPrinterInput(
           name: config.btName ?? 'Printer',
           address: config.btAddress!,
           isBle: false,
+          autoConnect: true,
         ),
       );
+      if (!ok) {
+        throw Exception('Gagal konek Bluetooth ke ${config.btName ?? config.btAddress}');
+      }
+      // Tunggu socket siap
+      await Future.delayed(const Duration(milliseconds: 800));
     } else if (config.type == 'lan') {
       if (config.lanIp == null || config.lanIp!.isEmpty) {
         throw Exception('IP printer LAN belum diisi');
       }
       final port = int.tryParse(config.lanPort) ?? 9100;
-      await _manager.connect(
+      try {
+        await _manager.disconnect(type: PrinterType.network);
+      } catch (_) {}
+      final ok = await _manager.connect(
         type: PrinterType.network,
         model: TcpPrinterInput(
           ipAddress: config.lanIp!,
           port: port,
         ),
       );
+      if (!ok) {
+        throw Exception('Gagal konek LAN ke ${config.lanIp}:$port');
+      }
     } else {
       throw Exception('Printer tidak aktif');
     }
   }
 
   Future<void> _send(PrinterConfig config, List<int> bytes) async {
-    final type = config.type == 'lan' ? PrinterType.network : PrinterType.bluetooth;
-    await _manager.send(type: type, bytes: bytes);
+    final type = _typeOf(config);
+    final ok = await _manager.send(type: type, bytes: bytes);
+    if (!ok) {
+      throw Exception('Gagal mengirim data ke printer');
+    }
+  }
+
+  Future<void> _disconnect(PrinterConfig config) async {
+    try {
+      await _manager.disconnect(type: _typeOf(config));
+    } catch (_) {}
   }
 
   Future<void> testPrint() async {
@@ -287,8 +318,12 @@ class PrinterProvider {
     bytes.addAll(generator.feed(2));
     bytes.addAll(generator.cut());
 
-    await _connect(config);
-    await _send(config, bytes);
+    try {
+      await _connect(config);
+      await _send(config, bytes);
+    } finally {
+      await _disconnect(config);
+    }
   }
 
   Future<void> printTransaction({
@@ -310,8 +345,12 @@ class PrinterProvider {
       store: store,
     );
 
-    await _connect(config);
-    await _send(config, bytes);
+    try {
+      await _connect(config);
+      await _send(config, bytes);
+    } finally {
+      await _disconnect(config);
+    }
   }
 
   /// Desktop/web fallback: no-op connect check
