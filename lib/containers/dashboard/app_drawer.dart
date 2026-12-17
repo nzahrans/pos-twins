@@ -128,6 +128,13 @@ class AppDrawer extends StatelessWidget {
                   title: 'Laporan',
                   route: '/report',
                 ),
+                _buildDrawerItem(
+                  context: context,
+                  icon: Icons.account_balance_wallet_outlined,
+                  activeIcon: Icons.account_balance_wallet,
+                  title: 'Biaya Operasional',
+                  route: '/operational-costs',
+                ),
                 const Padding(
                   padding: EdgeInsets.symmetric(vertical: 8.0),
                   child: Divider(color: Colors.grey, height: 1, thickness: 0.2),

@@ -10,7 +10,6 @@ class ReportCubit extends Cubit<ReportState> {
   Future<void> loadReports({DateTime? start, DateTime? end}) async {
     emit(ReportLoading());
 
-    // Default to today
     final now = DateTime.now();
     final startDate = start ?? DateTime(now.year, now.month, now.day, 0, 0, 0);
     final endDate = end ?? DateTime(now.year, now.month, now.day, 23, 59, 59);
@@ -21,19 +20,40 @@ class ReportCubit extends Cubit<ReportState> {
       if (data != null) {
         final summary = data['summary'] as Map<String, dynamic>;
         final bestSellers = List<Map<String, dynamic>>.from(data['best_sellers'] ?? []);
-        
-        final transactionsList = (data['transactions'] as List)
-            .map((json) => TransactionModel.fromMap(json))
+        final opex = data['operational_costs'] as Map<String, dynamic>? ?? {};
+
+        final transactionsList = (data['transactions'] as List? ?? [])
+            .map((json) => TransactionModel.fromMap(Map<String, dynamic>.from(json as Map)))
             .toList();
 
         emit(ReportLoaded(
           startDate: startDate,
           endDate: endDate,
-          totalRevenue: (summary['revenue'] as num).toDouble(),
-          totalCost: (summary['cost'] as num).toDouble(),
-          totalProfit: (summary['profit'] as num).toDouble(),
-          totalDiscount: (summary['discount'] as num).toDouble(),
+          totalRevenue: (summary['revenue'] as num?)?.toDouble() ?? 0,
+          totalCost: (summary['cost'] as num?)?.toDouble() ?? 0,
+          totalProfit: (summary['gross_profit'] as num?)?.toDouble() ??
+              (summary['profit'] as num?)?.toDouble() ??
+              0,
+          totalDiscount: (summary['discount'] as num?)?.toDouble() ?? 0,
+          trxCount: (summary['trx_count'] as num?)?.toInt() ?? 0,
+          operationalCost: (summary['operational_cost'] as num?)?.toDouble() ?? 0,
+          operationalCostFixed:
+              (summary['operational_cost_fixed'] as num?)?.toDouble() ?? 0,
+          operationalCostVariable:
+              (summary['operational_cost_variable'] as num?)?.toDouble() ?? 0,
+          netProfitAfterOpex:
+              (summary['net_profit_after_opex'] as num?)?.toDouble() ?? 0,
+          paymentMethods:
+              List<Map<String, dynamic>>.from(data['payment_methods'] ?? []),
+          discountReport: Map<String, dynamic>.from(
+            data['discount_report'] as Map? ?? {},
+          ),
+          byCategory: List<Map<String, dynamic>>.from(data['by_category'] ?? []),
+          byProduct: List<Map<String, dynamic>>.from(data['by_product'] ?? []),
           bestSellers: bestSellers,
+          opexFixedItems: List<Map<String, dynamic>>.from(opex['fixed'] ?? []),
+          opexVariableItems:
+              List<Map<String, dynamic>>.from(opex['variable'] ?? []),
           transactions: transactionsList,
         ));
       } else {

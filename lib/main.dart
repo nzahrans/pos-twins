@@ -5,12 +5,14 @@ import 'cubit/product/product_cubit.dart';
 import 'cubit/cashier/cashier_cubit.dart';
 import 'cubit/dashboard/dashboard_cubit.dart';
 import 'cubit/report/report_cubit.dart';
+import 'cubit/operational_cost/operational_cost_cubit.dart';
 import 'containers/dashboard/dashboard_screen.dart';
 import 'containers/cashier/cashier_screen.dart';
 import 'containers/cashier/checkout_screen.dart';
 import 'containers/stock/stock_screen.dart';
 import 'containers/stock/product_form_screen.dart';
 import 'containers/report/report_screen.dart';
+import 'containers/operational_cost/operational_cost_screen.dart';
 import 'containers/transaction_history/transaction_history_screen.dart';
 import 'containers/transaction_history/transaction_detail_screen.dart';
 import 'containers/setting/setting_screen.dart';
@@ -47,6 +49,9 @@ class MyApp extends StatelessWidget {
         BlocProvider<PendingCubit>(
           create: (context) => PendingCubit()..loadPendingTransactions(),
         ),
+        BlocProvider<OperationalCostCubit>(
+          create: (context) => OperationalCostCubit(),
+        ),
       ],
       child: MaterialApp(
         title: 'posTWINS',
@@ -62,6 +67,7 @@ class MyApp extends StatelessWidget {
           '/stock': (context) => const StockScreen(),
           '/product-form': (context) => const ProductFormScreen(),
           '/report': (context) => const ReportScreen(),
+          '/operational-costs': (context) => const OperationalCostScreen(),
           '/settings': (context) => const SettingScreen(),
         },
       ),

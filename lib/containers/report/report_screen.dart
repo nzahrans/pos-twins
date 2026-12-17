@@ -124,7 +124,6 @@ class _ReportScreenState extends State<ReportScreen> {
       ),
       body: Column(
         children: [
-          // Filter Row
           Container(
             color: Colors.white,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -165,8 +164,6 @@ class _ReportScreenState extends State<ReportScreen> {
               ],
             ),
           ),
-
-          // Main contents
           Expanded(
             child: BlocBuilder<ReportCubit, ReportState>(
               builder: (context, state) {
@@ -185,15 +182,133 @@ class _ReportScreenState extends State<ReportScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Financial Grid
                           _buildFinanceSummary(state),
+                          const SizedBox(height: 20),
+                          _buildSectionCard(
+                            title: 'Metode Pembayaran',
+                            child: state.paymentMethods.isEmpty
+                                ? const _EmptyHint('Belum ada transaksi')
+                                : Column(
+                                    children: state.paymentMethods.map((item) {
+                                      return _kvRow(
+                                        item['payment_method']?.toString() ?? '-',
+                                        CurrencyFormatter.format(
+                                          (item['total_sales'] as num?)?.toDouble() ?? 0,
+                                        ),
+                                        subtitle: '${item['trx_count'] ?? 0} transaksi',
+                                      );
+                                    }).toList(),
+                                  ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildSectionCard(
+                            title: 'Laporan Diskon',
+                            child: Column(
+                              children: [
+                                _kvRow(
+                                  'Total diskon diberikan',
+                                  CurrencyFormatter.format(state.totalDiscount),
+                                ),
+                                _kvRow(
+                                  'Transaksi ber-diskon',
+                                  '${state.discountReport['trx_with_discount'] ?? 0}',
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildSectionCard(
+                            title: 'Penjualan per Kategori',
+                            child: state.byCategory.isEmpty
+                                ? const _EmptyHint('Belum ada data')
+                                : Column(
+                                    children: state.byCategory.map((item) {
+                                      return _kvRow(
+                                        item['category_name']?.toString() ?? '-',
+                                        CurrencyFormatter.format(
+                                          (item['total_sales'] as num?)?.toDouble() ?? 0,
+                                        ),
+                                        subtitle:
+                                            'Qty ${item['total_qty'] ?? 0} • Laba ${CurrencyFormatter.format((item['profit'] as num?)?.toDouble() ?? 0)}',
+                                      );
+                                    }).toList(),
+                                  ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildSectionCard(
+                            title: 'Penjualan per Produk',
+                            child: state.byProduct.isEmpty
+                                ? const _EmptyHint('Belum ada data')
+                                : Column(
+                                    children: [
+                                      for (int i = 0; i < state.byProduct.length; i++)
+                                        _kvRow(
+                                          '${i + 1}. ${state.byProduct[i]['name']}',
+                                          CurrencyFormatter.format(
+                                            (state.byProduct[i]['total_sales'] as num?)
+                                                    ?.toDouble() ??
+                                                0,
+                                          ),
+                                          subtitle:
+                                              'Qty ${state.byProduct[i]['total_qty'] ?? 0}',
+                                        ),
+                                    ],
+                                  ),
+                          ),
+                          const SizedBox(height: 16),
+                          _buildSectionCard(
+                            title: 'Biaya Operasional (periode ini)',
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _kvRow(
+                                  'Biaya tetap (tgl potong)',
+                                  CurrencyFormatter.format(state.operationalCostFixed),
+                                ),
+                                _kvRow(
+                                  'Pengeluaran dadakan',
+                                  CurrencyFormatter.format(state.operationalCostVariable),
+                                ),
+                                const Divider(),
+                                _kvRow(
+                                  'Total biaya operasional',
+                                  CurrencyFormatter.format(state.operationalCost),
+                                  emphasize: true,
+                                ),
+                                if (state.opexFixedItems.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  const Text('Rincian tetap:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                  ...state.opexFixedItems.map((e) => _kvRow(
+                                        e['name']?.toString() ?? '-',
+                                        CurrencyFormatter.format(
+                                          (e['allocated_amount'] as num?)?.toDouble() ?? 0,
+                                        ),
+                                        subtitle:
+                                            'Tiap tgl ${e['billing_day'] ?? '-'} • ${CurrencyFormatter.format((e['monthly_amount'] as num?)?.toDouble() ?? 0)}/bln',
+                                      )),
+                                ],
+                                if (state.opexVariableItems.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  const Text('Rincian dadakan:', style: TextStyle(fontSize: 12, color: Colors.grey)),
+                                  ...state.opexVariableItems.map((e) => _kvRow(
+                                        e['name']?.toString() ?? '-',
+                                        CurrencyFormatter.format(
+                                          (e['amount'] as num?)?.toDouble() ?? 0,
+                                        ),
+                                        subtitle: e['expense_date']?.toString(),
+                                      )),
+                                ],
+                                const SizedBox(height: 8),
+                                TextButton.icon(
+                                  onPressed: () =>
+                                      Navigator.pushNamed(context, '/operational-costs'),
+                                  icon: const Icon(Icons.edit_note, size: 18),
+                                  label: const Text('Kelola biaya operasional'),
+                                ),
+                              ],
+                            ),
+                          ),
                           const SizedBox(height: 24),
-
-                          // Best sellers
-                          _buildBestSellers(state.bestSellers),
-                          const SizedBox(height: 24),
-
-                          // Tombol ke Riwayat Transaksi
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
@@ -255,7 +370,6 @@ class _ReportScreenState extends State<ReportScreen> {
   Widget _buildFinanceSummary(ReportLoaded state) {
     return Column(
       children: [
-        // Revenue Card (Large)
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(20),
@@ -278,70 +392,58 @@ class _ReportScreenState extends State<ReportScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              Text(
-                CurrencyFormatter.format(state.totalRevenue),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.primary,
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  CurrencyFormatter.format(state.totalRevenue),
+                  style: const TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.primary,
+                  ),
                 ),
               ),
-              if (state.totalDiscount > 0) ...[
-                const SizedBox(height: 4),
-                Text(
-                  'Termasuk diskon diberikan: ${CurrencyFormatter.format(state.totalDiscount)}',
-                  style: const TextStyle(fontSize: 11, color: AppColors.error, fontWeight: FontWeight.bold),
-                ),
-              ],
+              const SizedBox(height: 4),
+              Text(
+                '${state.trxCount} transaksi',
+                style: const TextStyle(fontSize: 12, color: AppColors.textLight),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 12),
-
-        // Cost & Profit row
         Row(
           children: [
             Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Total Modal (HPP)', style: TextStyle(color: AppColors.textLight, fontSize: 12)),
-                    const SizedBox(height: 8),
-                    Text(
-                      CurrencyFormatter.format(state.totalCost),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.textDark),
-                    ),
-                  ],
-                ),
+              child: _miniStat('Modal (HPP)', CurrencyFormatter.format(state.totalCost), AppColors.textDark),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _miniStat(
+                'Laba Kotor',
+                CurrencyFormatter.format(state.totalProfit),
+                AppColors.green,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: _miniStat(
+                'Biaya Operasional',
+                CurrencyFormatter.format(state.operationalCost),
+                Colors.orange.shade800,
               ),
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('Laba Bersih', style: TextStyle(color: AppColors.textLight, fontSize: 12)),
-                    const SizedBox(height: 8),
-                    Text(
-                      CurrencyFormatter.format(state.totalProfit),
-                      style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: AppColors.green),
-                    ),
-                  ],
-                ),
+              child: _miniStat(
+                'Laba Setelah Opex',
+                CurrencyFormatter.format(state.netProfitAfterOpex),
+                AppColors.primary,
               ),
             ),
           ],
@@ -350,7 +452,33 @@ class _ReportScreenState extends State<ReportScreen> {
     );
   }
 
-  Widget _buildBestSellers(List<Map<String, dynamic>> bestSellers) {
+  Widget _miniStat(String title, String value, Color valueColor) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(color: AppColors.textLight, fontSize: 12)),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: valueColor),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionCard({required String title, required Widget child}) {
     return Card(
       elevation: 0,
       shape: RoundedRectangleBorder(
@@ -362,47 +490,73 @@ class _ReportScreenState extends State<ReportScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Produk Terlaris',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: AppColors.textDark),
-            ),
-            const SizedBox(height: 16),
-            if (bestSellers.isEmpty)
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text('Belum ada data barang terjual', style: TextStyle(color: Colors.grey)),
-                ),
-              )
-            else
-              ListView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: bestSellers.length,
-                itemBuilder: (context, index) {
-                  final item = bestSellers[index];
-                  final name = item['name'] as String;
-                  final qty = item['total_qty'] as int;
-                  final sales = (item['total_sales'] as num).toDouble();
-
-                  return ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: CircleAvatar(
-                      backgroundColor: AppColors.primary.withOpacity(0.1),
-                      child: Text('${index + 1}', style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold)),
-                    ),
-                    title: Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('Terjual: $qty'),
-                    trailing: Text(
-                      CurrencyFormatter.format(sales),
-                      style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.textDark),
-                    ),
-                  );
-                },
+            Text(
+              title,
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+                color: AppColors.textDark,
               ),
+            ),
+            const SizedBox(height: 12),
+            child,
           ],
         ),
       ),
+    );
+  }
+
+  Widget _kvRow(String label, String value, {String? subtitle, bool emphasize = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontWeight: emphasize ? FontWeight.bold : FontWeight.w500,
+                    fontSize: 13,
+                  ),
+                ),
+                if (subtitle != null && subtitle.isNotEmpty)
+                  Text(subtitle, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+              ],
+            ),
+          ),
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                value,
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: emphasize ? 14 : 13,
+                  color: AppColors.textDark,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyHint extends StatelessWidget {
+  final String text;
+  const _EmptyHint(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: Text(text, style: const TextStyle(color: Colors.grey)),
     );
   }
 }
