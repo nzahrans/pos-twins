@@ -1,7 +1,15 @@
 import 'dart:io';
 import 'package:dio/dio.dart';
 import '../models/product_model.dart';
+import '../models/product_sell_unit.dart';
 import 'config.dart';
+
+class BarcodeLookupResult {
+  final ProductModel product;
+  final ProductSellUnit sellUnit;
+
+  BarcodeLookupResult({required this.product, required this.sellUnit});
+}
 
 class ProductsProvider {
   static Future<List<ProductModel>?> getAll() async {
@@ -12,7 +20,35 @@ class ProductsProvider {
         final data = response.data;
         if (data['success'] == 1 && data['products'] != null) {
           final list = data['products'] as List;
-          return list.map((json) => ProductModel.fromMap(json)).toList();
+          return list
+              .map((json) => ProductModel.fromMap(Map<String, dynamic>.from(json as Map)))
+              .toList();
+        }
+      }
+      return null;
+    } catch (e) {
+      print(e);
+      return null;
+    }
+  }
+
+  static Future<BarcodeLookupResult?> getByBarcode(String barcode) async {
+    String url = "products/GetByBarcode.php";
+    try {
+      Response response = await getDio().get(url, queryParameters: {'barcode': barcode});
+      if (response.statusCode == 200 && response.data != null) {
+        final data = response.data;
+        if (data['success'] == 1 && data['product'] != null) {
+          final product = ProductModel.fromMap(Map<String, dynamic>.from(data['product'] as Map));
+          ProductSellUnit unit;
+          if (data['matched_sell_unit'] != null) {
+            unit = ProductSellUnit.fromMap(
+              Map<String, dynamic>.from(data['matched_sell_unit'] as Map),
+            );
+          } else {
+            unit = product.defaultSellUnit;
+          }
+          return BarcodeLookupResult(product: product, sellUnit: unit);
         }
       }
       return null;
