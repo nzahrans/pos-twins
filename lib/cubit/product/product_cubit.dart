@@ -63,5 +63,31 @@ class ProductCubit extends Cubit<ProductState> {
       emit(ProductError('Gagal menghapus kategori: ${e.toString()}'));
     }
   }
+
+  /// Assign/unassign products for a category. [assignedProductIds] become members;
+  /// previous members not in the set are cleared to null category.
+  Future<void> setCategoryProducts(int categoryId, Set<int> assignedProductIds) async {
+    final current = state;
+    if (current is! ProductLoaded) return;
+
+    try {
+      for (final product in current.products) {
+        final id = product.id;
+        if (id == null) continue;
+
+        final shouldBeIn = assignedProductIds.contains(id);
+        final isIn = product.categoryId == categoryId;
+
+        if (shouldBeIn && !isIn) {
+          await ProductsProvider.update(product.copyWith(categoryId: categoryId));
+        } else if (!shouldBeIn && isIn) {
+          await ProductsProvider.update(product.copyWith(clearCategoryId: true));
+        }
+      }
+      await loadProducts();
+    } catch (e) {
+      emit(ProductError('Gagal mengatur produk kategori: ${e.toString()}'));
+    }
+  }
 }
 

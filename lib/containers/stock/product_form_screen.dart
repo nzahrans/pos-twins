@@ -65,6 +65,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
 
   late TextEditingController _nameCtrl;
   late TextEditingController _stockCtrl;
+  late TextEditingController _alertStockCtrl;
 
   int? _selectedCatId;
   String _selectedBaseUnit = 'pcs';
@@ -92,7 +93,6 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
     super.didChangeDependencies();
     if (!_isInit) {
       final args = ModalRoute.of(context)?.settings.arguments as ProductFormArgs?;
-      final categories = args?.categories ?? [];
       _editingProduct = args?.product;
 
       _nameCtrl = TextEditingController(
@@ -101,8 +101,13 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       _stockCtrl = TextEditingController(
         text: _editingProduct != null ? _editingProduct!.stock.toString() : '',
       );
-      _selectedCatId = _editingProduct?.categoryId ??
-          (categories.isNotEmpty ? categories.first.id : null);
+      _alertStockCtrl = TextEditingController(
+        text: _editingProduct != null
+            ? _editingProduct!.alertStock.toString()
+            : '5',
+      );
+      // Kategori opsional — jangan auto-pilih kategori pertama
+      _selectedCatId = _editingProduct?.categoryId;
       _selectedBaseUnit = _editingProduct?.baseUnit ?? 'pcs';
       _existingImagePath = _editingProduct?.imagePath;
 
@@ -189,6 +194,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   void dispose() {
     _nameCtrl.dispose();
     _stockCtrl.dispose();
+    _alertStockCtrl.dispose();
     for (final e in _unitEditors) {
       e.dispose();
     }
@@ -384,16 +390,26 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                             v == null || v.trim().isEmpty ? 'Nama produk wajib diisi' : null,
                       ),
                       const SizedBox(height: 16),
-                      DropdownButtonFormField<int>(
+                      DropdownButtonFormField<int?>(
                         isExpanded: true,
                         value: _selectedCatId,
                         decoration: const InputDecoration(
-                          labelText: 'Kategori Produk',
+                          labelText: 'Kategori Produk (opsional)',
+                          helperText: 'Tanpa kategori: produk tidak tampil di kasir',
                           prefixIcon: Icon(Icons.category_outlined),
                         ),
-                        items: categories
-                            .map((cat) => DropdownMenuItem(value: cat.id, child: Text(cat.name)))
-                            .toList(),
+                        items: [
+                          const DropdownMenuItem<int?>(
+                            value: null,
+                            child: Text('Tanpa Kategori'),
+                          ),
+                          ...categories.map(
+                            (cat) => DropdownMenuItem<int?>(
+                              value: cat.id,
+                              child: Text(cat.name),
+                            ),
+                          ),
+                        ],
                         onChanged: (val) => setState(() => _selectedCatId = val),
                       ),
                     ],
@@ -413,41 +429,61 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
                 ),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Row(
+                  child: Column(
                     children: [
-                      Expanded(
-                        flex: 3,
-                        child: TextFormField(
-                          controller: _stockCtrl,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                          decoration: const InputDecoration(
-                            labelText: 'Stok (satuan dasar) *',
-                            prefixIcon: Icon(Icons.numbers_outlined),
+                      Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: TextFormField(
+                              controller: _stockCtrl,
+                              keyboardType: TextInputType.number,
+                              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                              decoration: const InputDecoration(
+                                labelText: 'Stok (satuan dasar) *',
+                                prefixIcon: Icon(Icons.numbers_outlined),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) return 'Stok wajib';
+                                if (int.tryParse(v) == null) return 'Angka tidak valid';
+                                return null;
+                              },
+                            ),
                           ),
-                          validator: (v) {
-                            if (v == null || v.isEmpty) return 'Stok wajib';
-                            if (int.tryParse(v) == null) return 'Angka tidak valid';
-                            return null;
-                          },
-                        ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            flex: 2,
+                            child: DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              value: _baseUnits.contains(_selectedBaseUnit)
+                                  ? _selectedBaseUnit
+                                  : 'pcs',
+                              decoration: const InputDecoration(labelText: 'Satuan dasar'),
+                              items: _baseUnits
+                                  .map((u) => DropdownMenuItem(value: u, child: Text(u)))
+                                  .toList(),
+                              onChanged: (val) {
+                                if (val != null) setState(() => _selectedBaseUnit = val);
+                              },
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        flex: 2,
-                        child: DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          value: _baseUnits.contains(_selectedBaseUnit)
-                              ? _selectedBaseUnit
-                              : 'pcs',
-                          decoration: const InputDecoration(labelText: 'Satuan dasar'),
-                          items: _baseUnits
-                              .map((u) => DropdownMenuItem(value: u, child: Text(u)))
-                              .toList(),
-                          onChanged: (val) {
-                            if (val != null) setState(() => _selectedBaseUnit = val);
-                          },
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _alertStockCtrl,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: const InputDecoration(
+                          labelText: 'Alert Stok',
+                          helperText: 'Muncul sebagai stok menipis bila stok ≤ angka ini',
+                          prefixIcon: Icon(Icons.notifications_active_outlined),
                         ),
+                        validator: (v) {
+                          if (v == null || v.isEmpty) return 'Alert stok wajib';
+                          if (int.tryParse(v) == null) return 'Angka tidak valid';
+                          return null;
+                        },
                       ),
                     ],
                   ),
@@ -686,6 +722,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       hpp: def.hpp,
       price: def.price,
       stock: int.parse(_stockCtrl.text),
+      alertStock: int.parse(_alertStockCtrl.text),
       categoryId: _selectedCatId,
       imagePath: imagePathToSave,
       unit: def.name,

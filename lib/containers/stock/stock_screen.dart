@@ -327,10 +327,12 @@ class _StockScreenState extends State<StockScreen> {
               'Kategori: $categoryName • Stok: ${product.stock} ${product.baseUnit}'
                   '${product.sellUnits.length > 1 ? ' • ${product.sellUnits.length} kapasitas' : ''}',
               style: TextStyle(
-                color:
-                    product.stock <= 5 ? AppColors.error : AppColors.textLight,
-                fontWeight:
-                    product.stock <= 5 ? FontWeight.bold : FontWeight.normal,
+                color: product.isOutOfStock || product.isLowStock
+                    ? AppColors.error
+                    : AppColors.textLight,
+                fontWeight: product.isOutOfStock || product.isLowStock
+                    ? FontWeight.bold
+                    : FontWeight.normal,
               ),
             ),
             trailing: Column(
@@ -431,16 +433,58 @@ class _StockScreenState extends State<StockScreen> {
         return ListTile(
           title: Text(cat.name,
               style: const TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: Text('$prodCount produk terdaftar'),
-          trailing: IconButton(
-            icon: const Icon(Icons.delete_outline, color: AppColors.error),
-            onPressed: () {
-              _showDeleteCategoryConfirmDialog(context, cat, prodCount);
-            },
+          subtitle: Text('$prodCount produk • ketuk untuk atur produk'),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.chevron_right, color: Colors.grey),
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                onPressed: () {
+                  _showDeleteCategoryConfirmDialog(context, cat, prodCount);
+                },
+              ),
+            ],
           ),
+          onTap: () => _showCategoryProductsEditor(context, state, cat),
         );
       },
     );
+  }
+
+  Future<void> _showCategoryProductsEditor(
+    BuildContext context,
+    ProductLoaded state,
+    CategoryModel cat,
+  ) async {
+    final selected = state.products
+        .where((p) => p.categoryId == cat.id && p.id != null)
+        .map((p) => p.id!)
+        .toSet();
+
+    final result = await showModalBottomSheet<Set<int>>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return _CategoryProductsPicker(
+          categoryName: cat.name,
+          products: state.products,
+          initiallySelected: selected,
+        );
+      },
+    );
+
+    if (result != null && mounted && cat.id != null) {
+      await context.read<ProductCubit>().setCategoryProducts(cat.id!, result);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Produk kategori "${cat.name}" disimpan')),
+        );
+      }
+    }
   }
 
   void _showCategoryFormDialog(BuildContext context) {
@@ -523,7 +567,7 @@ class _StockScreenState extends State<StockScreen> {
           title: const Text('Hapus Kategori'),
           content: Text(
             'Apakah Anda yakin ingin menghapus kategori "${cat.name}"?\n'
-            'Terdapat $prodCount produk dalam kategori ini. Produk tersebut akan dipindahkan ke kategori "Lain-lain".',
+            'Terdapat $prodCount produk dalam kategori ini. Produk tersebut akan menjadi tanpa kategori (tidak tampil di kasir).',
           ),
           actions: [
             TextButton(
@@ -537,6 +581,150 @@ class _StockScreenState extends State<StockScreen> {
                 Navigator.pop(context);
               },
               child: const Text('Hapus'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CategoryProductsPicker extends StatefulWidget {
+  final String categoryName;
+  final List<ProductModel> products;
+  final Set<int> initiallySelected;
+
+  const _CategoryProductsPicker({
+    required this.categoryName,
+    required this.products,
+    required this.initiallySelected,
+  });
+
+  @override
+  State<_CategoryProductsPicker> createState() =>
+      _CategoryProductsPickerState();
+}
+
+class _CategoryProductsPickerState extends State<_CategoryProductsPicker> {
+  late Set<int> _selected;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = {...widget.initiallySelected};
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = widget.products.where((p) {
+      if (_query.isEmpty) return true;
+      final q = _query.toLowerCase();
+      return p.name.toLowerCase().contains(q) ||
+          (p.sku?.toLowerCase().contains(q) ?? false);
+    }).toList();
+
+    return DraggableScrollableSheet(
+      expand: false,
+      initialChildSize: 0.75,
+      minChildSize: 0.45,
+      maxChildSize: 0.95,
+      builder: (_, scrollController) {
+        return Column(
+          children: [
+            const SizedBox(height: 8),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Produk: ${widget.categoryName}',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Batal'),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(context, _selected),
+                    child: const Text('Simpan'),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: TextField(
+                decoration: InputDecoration(
+                  hintText: 'Cari produk...',
+                  prefixIcon: const Icon(Icons.search),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  isDense: true,
+                ),
+                onChanged: (v) => setState(() => _query = v),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  '${_selected.length} dipilih • produk tanpa centang = tanpa kategori',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+              ),
+            ),
+            const Divider(height: 16),
+            Expanded(
+              child: ListView.builder(
+                controller: scrollController,
+                itemCount: filtered.length,
+                itemBuilder: (_, index) {
+                  final product = filtered[index];
+                  final id = product.id;
+                  if (id == null) return const SizedBox.shrink();
+                  final checked = _selected.contains(id);
+                  final otherCat = product.categoryId != null &&
+                      !widget.initiallySelected.contains(id) &&
+                      product.categoryId != null &&
+                      !checked;
+                  return CheckboxListTile(
+                    value: checked,
+                    title: Text(product.name),
+                    subtitle: Text(
+                      product.categoryId == null
+                          ? 'Tanpa kategori'
+                          : otherCat && !checked
+                              ? 'Sudah di kategori lain'
+                              : 'Stok: ${product.stock} ${product.baseUnit}',
+                    ),
+                    onChanged: (val) {
+                      setState(() {
+                        if (val == true) {
+                          _selected.add(id);
+                        } else {
+                          _selected.remove(id);
+                        }
+                      });
+                    },
+                  );
+                },
+              ),
             ),
           ],
         );
