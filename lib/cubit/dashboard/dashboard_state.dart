@@ -11,13 +11,15 @@ class DashboardLoaded extends DashboardState {
   final double todayProfit;
   final int todayTrxCount;
   final List<ProductModel> lowStockProducts;
-  final List<Map<String, dynamic>> weeklySalesTrend; // List containing {'date': '2026-08-10', 'total_sales': 150000.0}
+  final List<ProductModel> outOfStockProducts;
+  final List<Map<String, dynamic>> weeklySalesTrend;
 
   DashboardLoaded({
     required this.todayRevenue,
     required this.todayProfit,
     required this.todayTrxCount,
     required this.lowStockProducts,
+    required this.outOfStockProducts,
     required this.weeklySalesTrend,
   });
 }

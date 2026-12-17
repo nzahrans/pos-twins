@@ -7,6 +7,7 @@ class ProductModel {
   final double hpp;
   final double price;
   final int stock;
+  final int alertStock;
   final int? categoryId;
   final String? imagePath;
   final String unit;
@@ -20,12 +21,17 @@ class ProductModel {
     required this.hpp,
     required this.price,
     required this.stock,
+    this.alertStock = 5,
     this.categoryId,
     this.imagePath,
     this.unit = 'pcs',
     this.baseUnit = 'pcs',
     this.sellUnits = const [],
   });
+
+  bool get isOutOfStock => stock <= 0;
+
+  bool get isLowStock => stock > 0 && stock <= alertStock;
 
   ProductSellUnitModel get defaultSellUnit {
     if (sellUnits.isEmpty) {
@@ -53,6 +59,7 @@ class ProductModel {
       'hpp': def.hpp,
       'price': def.price,
       'stock': stock,
+      'alert_stock': alertStock,
       'category_id': categoryId,
       'image_path': imagePath,
       'unit': def.name,
@@ -106,6 +113,11 @@ class ProductModel {
           : map['stock'] == null
               ? 0
               : int.tryParse(map['stock'].toString()) ?? 0,
+      alertStock: map['alert_stock'] is int
+          ? map['alert_stock'] as int
+          : map['alert_stock'] == null
+              ? 5
+              : int.tryParse(map['alert_stock'].toString()) ?? 5,
       categoryId: map['category_id'] is int
           ? map['category_id'] as int
           : map['category_id'] == null
@@ -125,7 +137,9 @@ class ProductModel {
     double? hpp,
     double? price,
     int? stock,
+    int? alertStock,
     int? categoryId,
+    bool clearCategoryId = false,
     String? imagePath,
     String? unit,
     String? baseUnit,
@@ -138,7 +152,8 @@ class ProductModel {
       hpp: hpp ?? this.hpp,
       price: price ?? this.price,
       stock: stock ?? this.stock,
-      categoryId: categoryId ?? this.categoryId,
+      alertStock: alertStock ?? this.alertStock,
+      categoryId: clearCategoryId ? null : (categoryId ?? this.categoryId),
       imagePath: imagePath ?? this.imagePath,
       unit: unit ?? this.unit,
       baseUnit: baseUnit ?? this.baseUnit,

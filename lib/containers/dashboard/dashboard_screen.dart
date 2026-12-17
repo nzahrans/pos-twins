@@ -6,6 +6,7 @@ import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../cubit/dashboard/dashboard_state.dart';
+import '../../models/product_model.dart';
 import 'app_drawer.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -120,35 +121,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Metrics row
+                      // Metrics row — wrap on narrow screens so values stay readable
                       LayoutBuilder(
                         builder: (context, constraints) {
-                          final double cardWidth = (constraints.maxWidth - 24) / 3;
+                          final bool narrow = constraints.maxWidth < 360;
+                          final double gap = narrow ? 8 : 12;
+                          final double cardWidth = narrow
+                              ? constraints.maxWidth
+                              : (constraints.maxWidth - gap * 2) / 3;
+                          final cards = [
+                            _buildMetricCard(
+                              title: 'Pendapatan',
+                              value: CurrencyFormatter.format(state.todayRevenue),
+                              icon: Icons.monetization_on,
+                              color: AppColors.primary,
+                              width: cardWidth,
+                            ),
+                            _buildMetricCard(
+                              title: 'Laba Bersih',
+                              value: CurrencyFormatter.format(state.todayProfit),
+                              icon: Icons.trending_up,
+                              color: AppColors.green,
+                              width: cardWidth,
+                            ),
+                            _buildMetricCard(
+                              title: 'Transaksi',
+                              value: '${state.todayTrxCount}',
+                              icon: Icons.receipt_long,
+                              color: AppColors.accent,
+                              width: cardWidth,
+                            ),
+                          ];
+                          if (narrow) {
+                            return Column(
+                              children: [
+                                for (int i = 0; i < cards.length; i++) ...[
+                                  if (i > 0) SizedBox(height: gap),
+                                  cards[i],
+                                ],
+                              ],
+                            );
+                          }
                           return Row(
                             children: [
-                              _buildMetricCard(
-                                title: 'Pendapatan',
-                                value: CurrencyFormatter.format(state.todayRevenue),
-                                icon: Icons.monetization_on,
-                                color: AppColors.primary,
-                                width: cardWidth,
-                              ),
-                              const SizedBox(width: 12),
-                              _buildMetricCard(
-                                title: 'Laba Bersih',
-                                value: CurrencyFormatter.format(state.todayProfit),
-                                icon: Icons.trending_up,
-                                color: AppColors.green,
-                                width: cardWidth,
-                              ),
-                              const SizedBox(width: 12),
-                              _buildMetricCard(
-                                title: 'Transaksi',
-                                value: '${state.todayTrxCount}',
-                                icon: Icons.receipt_long,
-                                color: AppColors.accent,
-                                width: cardWidth,
-                              ),
+                              cards[0],
+                              SizedBox(width: gap),
+                              cards[1],
+                              SizedBox(width: gap),
+                              cards[2],
                             ],
                           );
                         },
@@ -195,10 +215,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       ),
                       const SizedBox(height: 24),
 
-                      // Low Stock Section
-                      if (state.lowStockProducts.isNotEmpty) ...[
+                      // Stock alert summary cards
+                      if (state.lowStockProducts.isNotEmpty ||
+                          state.outOfStockProducts.isNotEmpty) ...[
                         const Text(
-                          'Peringatan Stok Menipis',
+                          'Peringatan Stok',
                           style: TextStyle(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
@@ -206,51 +227,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        ListView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: state.lowStockProducts.length,
-                          itemBuilder: (context, index) {
-                            final product = state.lowStockProducts[index];
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              elevation: 0,
-                              color: AppColors.error.withOpacity(0.05),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                side: BorderSide(color: AppColors.error.withOpacity(0.2)),
-                              ),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: AppColors.error.withOpacity(0.1),
-                                  child: const Icon(Icons.warning, color: AppColors.error),
-                                ),
-                                title: Text(
-                                  product.name,
-                                  style: const TextStyle(fontWeight: FontWeight.bold),
-                                ),
-                                subtitle: Text(
-                                  'Sisa Stok: ${product.stock} ${product.unit}',
-                                  style: const TextStyle(color: AppColors.error, fontWeight: FontWeight.w500),
-                                ),
-                                trailing: ElevatedButton(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: AppColors.error,
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        _buildStockAlertSummary(
+                          title: 'Stok Menipis',
+                          count: state.lowStockProducts.length,
+                          color: Colors.orange,
+                          icon: Icons.warning_amber_rounded,
+                          onTap: state.lowStockProducts.isEmpty
+                              ? null
+                              : () => _showStockAlertDetail(
+                                    context,
+                                    title: 'Stok Menipis',
+                                    products: state.lowStockProducts,
+                                    isOutOfStock: false,
                                   ),
-                                  onPressed: () {
-                                    Navigator.pushNamed(context, '/stock');
-                                  },
-                                  child: const Text('Tambah Stok', style: TextStyle(fontSize: 12)),
-                                ),
-                              ),
-                            );
-                          },
+                        ),
+                        const SizedBox(height: 10),
+                        _buildStockAlertSummary(
+                          title: 'Stok Habis',
+                          count: state.outOfStockProducts.length,
+                          color: AppColors.error,
+                          icon: Icons.remove_shopping_cart_outlined,
+                          onTap: state.outOfStockProducts.isEmpty
+                              ? null
+                              : () => _showStockAlertDetail(
+                                    context,
+                                    title: 'Stok Habis',
+                                    products: state.outOfStockProducts,
+                                    isOutOfStock: true,
+                                  ),
                         ),
                         const SizedBox(height: 24),
                       ],
-
-
                     ],
                   ),
                 ),
@@ -264,6 +271,165 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _buildStockAlertSummary({
+    required String title,
+    required int count,
+    required Color color,
+    required IconData icon,
+    VoidCallback? onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: color.withOpacity(0.08),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: color.withOpacity(0.25)),
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: color.withOpacity(0.15),
+                child: Icon(icon, color: color, size: 20),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: title,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: color,
+                          ),
+                        ),
+                        TextSpan(
+                          text: '  ·  $count produk',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textDark,
+                          ),
+                        ),
+                      ],
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
+                  ),
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(width: 4),
+                Icon(Icons.chevron_right, color: color, size: 22),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showStockAlertDetail(
+    BuildContext context, {
+    required String title,
+    required List<ProductModel> products,
+    required bool isOutOfStock,
+  }) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) {
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.55,
+          minChildSize: 0.35,
+          maxChildSize: 0.9,
+          builder: (_, scrollController) {
+            return Column(
+              children: [
+                const SizedBox(height: 8),
+                Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade300,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$title (${products.length})',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          Navigator.pushNamed(context, '/stock');
+                        },
+                        child: const Text('Ke Stok'),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: ListView.separated(
+                    controller: scrollController,
+                    itemCount: products.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (_, index) {
+                      final product = products[index];
+                      return ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: (isOutOfStock ? AppColors.error : Colors.orange)
+                              .withOpacity(0.12),
+                          child: Icon(
+                            isOutOfStock ? Icons.block : Icons.warning_amber_rounded,
+                            color: isOutOfStock ? AppColors.error : Colors.orange,
+                          ),
+                        ),
+                        title: Text(
+                          product.name,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        subtitle: Text(
+                          isOutOfStock
+                              ? 'Stok habis'
+                              : 'Sisa ${product.stock} ${product.baseUnit} (alert ≤ ${product.alertStock})',
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
   Widget _buildMetricCard({
     required String title,
     required String value,
@@ -273,7 +439,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }) {
     return Container(
       width: width,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -283,7 +449,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Text(
@@ -293,23 +458,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     fontWeight: FontWeight.w500,
                     color: AppColors.textLight,
                   ),
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
+                  softWrap: true,
                 ),
               ),
               const SizedBox(width: 4),
               Icon(icon, color: color, size: 20),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textDark,
+          const SizedBox(height: 10),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textDark,
+              ),
+              maxLines: 1,
+              softWrap: false,
             ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),

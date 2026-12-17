@@ -12,8 +12,11 @@ class DashboardCubit extends Cubit<DashboardState> {
       final data = await DashboardProvider.getDashboardData();
       
       if (data != null) {
-        final lowStock = (data['low_stock_products'] as List)
-            .map((json) => ProductModel.fromMap(json))
+        final lowStock = (data['low_stock_products'] as List? ?? [])
+            .map((json) => ProductModel.fromMap(Map<String, dynamic>.from(json as Map)))
+            .toList();
+        final outOfStock = (data['out_of_stock_products'] as List? ?? [])
+            .map((json) => ProductModel.fromMap(Map<String, dynamic>.from(json as Map)))
             .toList();
 
         emit(DashboardLoaded(
@@ -21,6 +24,7 @@ class DashboardCubit extends Cubit<DashboardState> {
           todayProfit: (data['today_profit'] as num).toDouble(),
           todayTrxCount: data['today_trx_count'] as int,
           lowStockProducts: lowStock,
+          outOfStockProducts: outOfStock,
           weeklySalesTrend: List<Map<String, dynamic>>.from(data['weekly_sales_trend'] ?? []),
         ));
       } else {
