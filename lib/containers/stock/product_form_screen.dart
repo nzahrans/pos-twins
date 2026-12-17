@@ -11,16 +11,19 @@ import '../../cubit/product/product_cubit.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../env.dart';
 import '../../services/products_provider.dart';
+import '../../services/barcode_catalog_provider.dart';
 
 class ProductFormArgs {
   final ProductModel? product;
   final List<CategoryModel> categories;
   final String? prefilledBarcode;
+  final String? prefilledName;
 
   ProductFormArgs({
     this.product,
     required this.categories,
     this.prefilledBarcode,
+    this.prefilledName,
   });
 }
 
@@ -72,6 +75,8 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
   File? _selectedImageFile;
   String? _existingImagePath;
   bool _isUploading = false;
+  bool _isLookingUpCatalog = false;
+  String? _catalogHint;
 
   final List<String> _baseUnits = const [
     'pcs',
@@ -90,7 +95,9 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       final categories = args?.categories ?? [];
       _editingProduct = args?.product;
 
-      _nameCtrl = TextEditingController(text: _editingProduct?.name ?? '');
+      _nameCtrl = TextEditingController(
+        text: _editingProduct?.name ?? args?.prefilledName ?? '',
+      );
       _stockCtrl = TextEditingController(
         text: _editingProduct != null ? _editingProduct!.stock.toString() : '',
       );
@@ -115,7 +122,52 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       }
 
       _isInit = true;
+
+      // Auto lookup katalog jika barcode ada tapi nama masih kosong
+      final barcode = args?.prefilledBarcode?.trim();
+      final needLookup = _editingProduct == null &&
+          barcode != null &&
+          barcode.isNotEmpty &&
+          (_nameCtrl.text.trim().isEmpty);
+      if (needLookup) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _lookupCatalogForBarcode(barcode);
+        });
+      }
     }
+  }
+
+  Future<void> _lookupCatalogForBarcode(String barcode) async {
+    if (_isLookingUpCatalog) return;
+    setState(() {
+      _isLookingUpCatalog = true;
+      _catalogHint = 'Mencari nama produk dari katalog...';
+    });
+
+    final result = await BarcodeCatalogProvider.lookup(barcode);
+    if (!mounted) return;
+
+    setState(() {
+      _isLookingUpCatalog = false;
+      if (result?.suggestedName != null) {
+        if (_nameCtrl.text.trim().isEmpty) {
+          _nameCtrl.text = result!.suggestedName!;
+        }
+        final extra = <String>[];
+        if (result!.brand != null && result.brand!.isNotEmpty) {
+          extra.add(result.brand!);
+        }
+        if (result.quantity != null && result.quantity!.isNotEmpty) {
+          extra.add(result.quantity!);
+        }
+        _catalogHint =
+            'Terisi dari ${result.source}${extra.isEmpty ? '' : ' (${extra.join(', ')})'}. '
+            'Lengkapi harga & stok, lalu simpan.';
+      } else {
+        _catalogHint =
+            'Barcode belum ditemukan di katalog publik. Isi nama manual.';
+      }
+    });
   }
 
   _SellUnitEditors _editorFromUnit(ProductSellUnitModel u) {
@@ -281,6 +333,37 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
               ),
               const SizedBox(height: 20),
               _buildSectionHeader(title: 'Informasi Produk', icon: Icons.inventory_2_outlined),
+              if (_isLookingUpCatalog || _catalogHint != null) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppColors.primary.withOpacity(0.2)),
+                  ),
+                  child: Row(
+                    children: [
+                      if (_isLookingUpCatalog)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      else
+                        const Icon(Icons.info_outline, size: 18, color: AppColors.primary),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _catalogHint ?? 'Mencari katalog...',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               Card(
                 elevation: 0,
                 shape: RoundedRectangleBorder(
