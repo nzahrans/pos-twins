@@ -42,6 +42,11 @@ dependencies:
   fl_chart: ^0.66.1
   dio: ^5.11.0
   image_picker: ^1.0.7
+  mobile_scanner: 5.1.1
+  esc_pos_utils_plus: 2.0.4
+  flutter_pos_printer_platform_image_3: 1.2.3
+  shared_preferences: ^2.2.2
+  permission_handler: ^11.3.0
 
 dev_dependencies:
   flutter_test:

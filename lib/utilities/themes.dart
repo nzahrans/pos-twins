@@ -26,7 +26,7 @@ class AppTheme {
       ),
       fontFamily: 'Rubik',
       scaffoldBackgroundColor: AppColors.light,
-      cardTheme: CardThemeData(
+      cardTheme: CardTheme(
         color: AppColors.cardBg,
         elevation: 1,
         shape: RoundedRectangleBorder(
