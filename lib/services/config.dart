@@ -22,9 +22,15 @@ Dio getDio() {
       return handler.next(response);
     },
     onError: (DioException error, ErrorInterceptorHandler handler) {
-      print("[!] Network Error: ${error.message} on path ${error.requestOptions.path}");
-      if (error.response != null) {
-        print("Response data: ${error.response?.data}");
+      // 404 bisnis (mis. barcode belum ada) bukan gagal jaringan
+      final code = error.response?.statusCode;
+      if (code == 404) {
+        print("<-- 404 from ${error.requestOptions.path}: ${error.response?.data}");
+      } else {
+        print("[!] Network Error: ${error.message} on path ${error.requestOptions.path}");
+        if (error.response != null) {
+          print("Response data: ${error.response?.data}");
+        }
       }
       return handler.next(error);
     },

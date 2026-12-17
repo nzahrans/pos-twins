@@ -35,21 +35,27 @@ class ProductsProvider {
   static Future<BarcodeLookupResult?> getByBarcode(String barcode) async {
     String url = "products/GetByBarcode.php";
     try {
-      Response response = await getDio().get(url, queryParameters: {'barcode': barcode});
-      if (response.statusCode == 200 && response.data != null) {
-        final data = response.data;
-        if (data['success'] == 1 && data['product'] != null) {
-          final product = ProductModel.fromMap(Map<String, dynamic>.from(data['product'] as Map));
-          ProductSellUnitModel unit;
-          if (data['matched_sell_unit'] != null) {
-            unit = ProductSellUnitModel.fromMap(
-              Map<String, dynamic>.from(data['matched_sell_unit'] as Map),
-            );
-          } else {
-            unit = product.defaultSellUnit;
-          }
-          return BarcodeLookupResult(product: product, sellUnit: unit);
+      Response response = await getDio().get(
+        url,
+        queryParameters: {'barcode': barcode},
+        options: Options(
+          // 404 = barcode belum ada di toko (bukan error jaringan)
+          validateStatus: (status) => status != null && status < 500,
+        ),
+      );
+      if (response.data == null) return null;
+      final data = response.data;
+      if (data['success'] == 1 && data['product'] != null) {
+        final product = ProductModel.fromMap(Map<String, dynamic>.from(data['product'] as Map));
+        ProductSellUnitModel unit;
+        if (data['matched_sell_unit'] != null) {
+          unit = ProductSellUnitModel.fromMap(
+            Map<String, dynamic>.from(data['matched_sell_unit'] as Map),
+          );
+        } else {
+          unit = product.defaultSellUnit;
         }
+        return BarcodeLookupResult(product: product, sellUnit: unit);
       }
       return null;
     } catch (e) {
