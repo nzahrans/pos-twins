@@ -19,6 +19,7 @@ import '../../cubit/pending/pending_state.dart';
 import '../../models/transaction_detail_model.dart';
 import '../../services/transactions_provider.dart';
 import '../../services/products_provider.dart';
+import '../../services/barcode_catalog_provider.dart';
 import '../../env.dart';
 import '../stock/product_form_screen.dart';
 import 'barcode_scanner_screen.dart';
@@ -93,7 +94,9 @@ class _CashierScreenState extends State<CashierScreen> {
   Future<void> _openCameraScanner() async {
     final code = await Navigator.push<String>(
       context,
-      MaterialPageRoute(builder: (_) => const BarcodeScannerScreen()),
+      MaterialPageRoute(
+        builder: (_) => const BarcodeScannerScreen(requireConfirmation: false),
+      ),
     );
     if (code != null && code.isNotEmpty) {
       await _handleBarcode(code);
@@ -145,12 +148,15 @@ class _CashierScreenState extends State<CashierScreen> {
         final prodState = context.read<ProductCubit>().state;
         final categories =
             prodState is ProductLoaded ? prodState.categories : <CategoryModel>[];
+        final catalog = await BarcodeCatalogProvider.lookup(barcode);
+        if (!mounted) return;
         await Navigator.pushNamed(
           context,
           '/product-form',
           arguments: ProductFormArgs(
             categories: categories,
             prefilledBarcode: barcode,
+            prefilledName: catalog?.suggestedName,
           ),
         );
         if (mounted) {
@@ -1278,80 +1284,108 @@ class _CartPanelState extends State<CartPanel> {
 }
 
 void _showHoldCartDialog(BuildContext context) {
-  final TextEditingController noteController = TextEditingController();
-
   showDialog(
     context: context,
-    builder: (dialogContext) {
-      return AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.pause_circle_outline, color: Colors.orange),
-            SizedBox(width: 8),
-            Text('Simpan Transaksi Pending'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Simpan keranjang ini ke antrean pending untuk melayani pelanggan berikutnya.',
-              style: TextStyle(fontSize: 13, color: AppColors.textLight),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: noteController,
-              decoration: InputDecoration(
-                labelText: 'Nama Pelanggan / Catatan (Opsional)',
-                hintText: 'Contoh: Bpk. Budi / Meja 3',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Batal'),
+    builder: (dialogContext) => _HoldCartDialog(parentContext: context),
+  );
+}
+
+class _HoldCartDialog extends StatefulWidget {
+  final BuildContext parentContext;
+
+  const _HoldCartDialog({required this.parentContext});
+
+  @override
+  State<_HoldCartDialog> createState() => _HoldCartDialogState();
+}
+
+class _HoldCartDialogState extends State<_HoldCartDialog> {
+  late final TextEditingController _noteController;
+
+  @override
+  void initState() {
+    super.initState();
+    _noteController = TextEditingController();
+  }
+
+  @override
+  void dispose() {
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(Icons.pause_circle_outline, color: Colors.orange),
+          SizedBox(width: 8),
+          Text('Simpan Transaksi Pending'),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Simpan keranjang ini ke antrean pending untuk melayani pelanggan berikutnya.',
+            style: TextStyle(fontSize: 13, color: AppColors.textLight),
           ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
+          const SizedBox(height: 16),
+          TextField(
+            controller: _noteController,
+            decoration: InputDecoration(
+              labelText: 'Nama Pelanggan / Catatan (Opsional)',
+              hintText: 'Contoh: Bpk. Budi / Meja 3',
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
             ),
-            onPressed: () async {
-              final cashierCubit = context.read<CashierCubit>();
-              final settings = context.read<SettingsCubit>().state;
-              
-              Navigator.pop(dialogContext);
-
-              final success = await cashierCubit.holdCart(
-                customerName: noteController.text.trim().isEmpty ? null : noteController.text.trim(),
-                taxRate: settings.taxRate,
-                isTaxEnabled: settings.isTaxEnabled,
-                rounding: settings.cashRoundingValue.toDouble(),
-              );
-
-              if (success && context.mounted) {
-                context.read<PendingCubit>().loadPendingTransactions();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Transaksi berhasil disimpan ke antrean pending!'),
-                    backgroundColor: Colors.orange,
-                  ),
-                );
-              }
-            },
-            child: const Text('Simpan Pending', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
         ],
-      );
-    },
-  );
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Batal'),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.orange,
+            foregroundColor: Colors.white,
+          ),
+          onPressed: () async {
+            final parent = widget.parentContext;
+            final cashierCubit = parent.read<CashierCubit>();
+            final settings = parent.read<SettingsCubit>().state;
+            final note = _noteController.text.trim();
+
+            Navigator.pop(context);
+
+            final success = await cashierCubit.holdCart(
+              customerName: note.isEmpty ? null : note,
+              taxRate: settings.taxRate,
+              isTaxEnabled: settings.isTaxEnabled,
+              rounding: settings.cashRoundingValue.toDouble(),
+            );
+
+            if (success && parent.mounted) {
+              parent.read<PendingCubit>().loadPendingTransactions();
+              ScaffoldMessenger.of(parent).showSnackBar(
+                const SnackBar(
+                  content: Text('Transaksi berhasil disimpan ke antrean pending!'),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
+          },
+          child: const Text('Simpan Pending', style: TextStyle(fontWeight: FontWeight.bold)),
+        ),
+      ],
+    );
+  }
 }
 
 void _showPendingListModal(BuildContext context) {
