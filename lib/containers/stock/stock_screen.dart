@@ -189,7 +189,8 @@ class _StockScreenState extends State<StockScreen> {
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             subtitle: Text(
-              'Kategori: $categoryName • Stok: ${product.stock} ${product.unit}',
+              'Kategori: $categoryName • Stok: ${product.stock} ${product.baseUnit}'
+                  '${product.sellUnits.length > 1 ? ' • ${product.sellUnits.length} kapasitas' : ''}',
               style: TextStyle(
                 color:
                     product.stock <= 5 ? AppColors.error : AppColors.textLight,
