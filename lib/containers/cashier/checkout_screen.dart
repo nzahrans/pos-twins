@@ -9,6 +9,10 @@ import '../../cubit/settings/settings_cubit.dart';
 import '../../cubit/settings/settings_state.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
 import '../../cubit/pending/pending_cubit.dart';
+import '../../models/transaction_model.dart';
+import '../../services/printer_service.dart';
+import '../../services/settings_provider.dart';
+import 'package:intl/intl.dart';
 
 class CheckoutScreen extends StatefulWidget {
   const CheckoutScreen({super.key});
@@ -74,6 +78,47 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return BlocListener<CashierCubit, CashierState>(
       listener: (context, state) {
         if (state.status == CashierStatus.success) {
+          final cartSnapshot = List.of(state.cartItems);
+          final settings = context.read<SettingsCubit>().state;
+          final now = DateTime.now();
+          final draftTx = TransactionModel(
+            invoiceNo: 'TRX-${DateFormat('yyyyMMdd').format(now)}',
+            subtotal: state.subtotal,
+            discount: state.discount,
+            tax: settings.isTaxEnabled
+                ? ((state.subtotal - state.discount) * (settings.taxRate / 100))
+                : 0,
+            rounding: 0,
+            total: state.paidAmount > 0
+                ? (state.subtotal - state.discount +
+                    (settings.isTaxEnabled
+                        ? ((state.subtotal - state.discount) * (settings.taxRate / 100))
+                        : 0))
+                : state.subtotal,
+            paidAmount: state.paidAmount,
+            changeAmount: state.changeAmount,
+            paymentMethod: _selectedPaymentMethod ?? 'Tunai',
+            status: 2,
+            createdAt: now,
+            paymentTime: now,
+          );
+
+          // Auto-print if configured (best-effort)
+          () async {
+            try {
+              final cfg = await PrinterService.instance.loadConfig();
+              if (!cfg.isEnabled || !cfg.autoPrint) return;
+              final store = await SettingsProvider.getSettings();
+              await PrinterService.instance.printTransaction(
+                transaction: draftTx,
+                details: cartSnapshot,
+                storeSettings: store,
+              );
+            } catch (e) {
+              print('Auto print failed: $e');
+            }
+          }();
+
           context.read<DashboardCubit>().loadDashboard();
           context.read<PendingCubit>().loadPendingTransactions();
 

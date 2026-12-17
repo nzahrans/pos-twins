@@ -7,6 +7,7 @@ import '../../cubit/settings/settings_cubit.dart';
 import '../../cubit/settings/settings_state.dart';
 import '../../utilities/themes.dart';
 import '../../env.dart';
+import '../../services/printer_service.dart';
 
 class SettingScreen extends StatefulWidget {
   const SettingScreen({super.key});
@@ -28,19 +29,16 @@ class _SettingScreenState extends State<SettingScreen> {
   String _currency = 'Rp';
 
   // Printer Settings States
-  String _printerType = 'bluetooth'; // 'bluetooth', 'lan', 'none'
+  String _printerType = 'none'; // 'bluetooth', 'lan', 'none'
   String _paperSize = '58mm'; // '58mm', '80mm'
   bool _autoPrint = true;
   String? _selectedBluetoothPrinter;
+  String? _selectedBluetoothAddress;
   final _lanIpController = TextEditingController(text: '192.168.1.100');
+  final _lanPortController = TextEditingController(text: '9100');
 
-  // Simulated Bluetooth Device List
   bool _isScanningBluetooth = false;
-  final List<Map<String, String>> _mockBluetoothDevices = [
-    {'name': 'RP80 Thermal Printer', 'address': '00:11:22:33:44:55'},
-    {'name': 'GP-5890 Series', 'address': 'AA:BB:CC:DD:EE:FF'},
-    {'name': 'PT-210 Printer', 'address': '12:34:56:78:90:AB'},
-  ];
+  List<DiscoveredPrinter> _bluetoothDevices = [];
 
   // Payment Methods States
   final Map<String, bool> _paymentMethods = {
@@ -85,6 +83,22 @@ class _SettingScreenState extends State<SettingScreen> {
     
     // Fetch fresh settings from server
     context.read<SettingsCubit>().loadSettings();
+    _loadPrinterConfig();
+  }
+
+  Future<void> _loadPrinterConfig() async {
+    final cfg = await PrinterService.instance.loadConfig();
+    if (!mounted) return;
+    setState(() {
+      _printerType = cfg.type;
+      _selectedBluetoothPrinter = cfg.btName;
+      _selectedBluetoothAddress = cfg.btAddress;
+      if (cfg.lanIp != null && cfg.lanIp!.isNotEmpty) {
+        _lanIpController.text = cfg.lanIp!;
+      }
+      _lanPortController.text = cfg.lanPort;
+      _autoPrint = cfg.autoPrint;
+    });
   }
 
   @override
@@ -93,28 +107,54 @@ class _SettingScreenState extends State<SettingScreen> {
     _storeAddressController.dispose();
     _storePhoneController.dispose();
     _lanIpController.dispose();
+    _lanPortController.dispose();
     _cashRoundingValueController.dispose();
     super.dispose();
   }
 
-  void _scanBluetoothDevices() async {
+  Future<void> _scanBluetoothDevices() async {
     setState(() {
       _isScanningBluetooth = true;
+      _bluetoothDevices = [];
     });
-    // Simulate network/bluetooth scanning delay
-    await Future.delayed(const Duration(seconds: 2));
-    if (mounted) {
+    try {
+      final devices = await PrinterService.instance.scanBluetooth();
+      if (!mounted) return;
       setState(() {
+        _bluetoothDevices = devices;
         _isScanningBluetooth = false;
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Pencarian printer selesai.'),
+        SnackBar(
+          content: Text('Ditemukan ${devices.length} perangkat.'),
           backgroundColor: AppColors.primary,
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isScanningBluetooth = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal scan Bluetooth: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
+  }
+
+  Future<void> _persistPrinterConfig() async {
+    await PrinterService.instance.saveConfig(PrinterConfig(
+      type: _printerType,
+      btName: _selectedBluetoothPrinter,
+      btAddress: _selectedBluetoothAddress,
+      lanIp: _lanIpController.text.trim(),
+      lanPort: _lanPortController.text.trim().isEmpty
+          ? '9100'
+          : _lanPortController.text.trim(),
+      autoPrint: _autoPrint,
+    ));
   }
 
   void _saveSettings() async {
@@ -147,6 +187,8 @@ class _SettingScreenState extends State<SettingScreen> {
       cashRoundingValue: int.tryParse(_cashRoundingValueController.text.trim()) ?? 60,
     );
 
+    await _persistPrinterConfig();
+
     if (success && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -173,68 +215,28 @@ class _SettingScreenState extends State<SettingScreen> {
     }
   }
 
-  void _testPrint() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Row(
-          children: [
-            Icon(Icons.print, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text('Tes Cetak Struk'),
-          ],
+  Future<void> _testPrint() async {
+    try {
+      await _persistPrinterConfig();
+      await PrinterService.instance.testPrint();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Test print terkirim.'),
+          backgroundColor: AppColors.green,
+          behavior: SnackBarBehavior.floating,
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Akan mengirim dokumen uji coba ke printer yang terhubung:',
-              style: TextStyle(fontSize: 14),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.light,
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.grey.shade300),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Printer: ${_printerType == 'bluetooth' ? (_selectedBluetoothPrinter ?? 'Belum dipilih') : 'LAN (${_lanIpController.text})'}',
-                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                  ),
-                  Text('Ukuran Kertas: $_paperSize', style: const TextStyle(fontSize: 12)),
-                ],
-              ),
-            ),
-          ],
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal test print: $e'),
+          backgroundColor: AppColors.error,
+          behavior: SnackBarBehavior.floating,
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Batal', style: TextStyle(color: AppColors.textLight)),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Mencetak dokumen uji coba...'),
-                  backgroundColor: AppColors.primary,
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-            child: const Text('Cetak'),
-          ),
-        ],
-      ),
-    );
+      );
+    }
   }
 
   void _confirmDeleteAllData() {
@@ -706,13 +708,21 @@ class _SettingScreenState extends State<SettingScreen> {
                       ],
                     ),
                     const SizedBox(height: 8),
+                    if (_bluetoothDevices.isEmpty && !_isScanningBluetooth)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Text(
+                          'Belum ada perangkat. Tekan Cari Ulang.',
+                          style: TextStyle(color: AppColors.textLight),
+                        ),
+                      ),
                     ListView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: _mockBluetoothDevices.length,
+                      itemCount: _bluetoothDevices.length,
                       itemBuilder: (context, index) {
-                        final device = _mockBluetoothDevices[index];
-                        final isSelected = _selectedBluetoothPrinter == device['name'];
+                        final device = _bluetoothDevices[index];
+                        final isSelected = _selectedBluetoothAddress == device.address;
                         return Card(
                           elevation: 0,
                           color: isSelected ? AppColors.primary.withOpacity(0.05) : Colors.white,
@@ -729,18 +739,19 @@ class _SettingScreenState extends State<SettingScreen> {
                               color: isSelected ? AppColors.primary : Colors.grey,
                             ),
                             title: Text(
-                              device['name']!,
+                              device.name,
                               style: TextStyle(
                                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                               ),
                             ),
-                            subtitle: Text(device['address']!),
+                            subtitle: Text(device.address),
                             trailing: isSelected
                                 ? const Icon(Icons.check_circle, color: AppColors.primary)
                                 : const Icon(Icons.arrow_forward_ios, size: 14),
                             onTap: () {
                               setState(() {
-                                _selectedBluetoothPrinter = device['name'];
+                                _selectedBluetoothPrinter = device.name;
+                                _selectedBluetoothAddress = device.address;
                               });
                             },
                           ),
@@ -763,6 +774,16 @@ class _SettingScreenState extends State<SettingScreen> {
                         labelText: 'Printer IP Address',
                         prefixIcon: Icon(Icons.settings_ethernet),
                         hintText: 'e.g. 192.168.1.100',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _lanPortController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Port',
+                        hintText: '9100',
+                        prefixIcon: Icon(Icons.numbers),
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -891,7 +912,7 @@ class _SettingScreenState extends State<SettingScreen> {
                     const SizedBox(height: 8),
                     DropdownButtonFormField<String>(
                       isExpanded: true,
-                      initialValue: _cashRoundingType,
+                      value: _cashRoundingType,
                       decoration: InputDecoration(
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),

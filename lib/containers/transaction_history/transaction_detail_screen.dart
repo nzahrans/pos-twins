@@ -9,9 +9,43 @@ import '../../models/transaction_model.dart';
 import '../../models/transaction_detail_model.dart';
 import '../../cubit/report/report_cubit.dart';
 import '../../cubit/dashboard/dashboard_cubit.dart';
+import '../../services/printer_service.dart';
+import '../../services/settings_provider.dart';
 
 class TransactionDetailScreen extends StatelessWidget {
   const TransactionDetailScreen({super.key});
+
+  Future<void> _reprint(
+    BuildContext context,
+    TransactionModel trx,
+    List<TransactionDetailModel> details,
+  ) async {
+    try {
+      final store = await SettingsProvider.getSettings();
+      await PrinterService.instance.printTransaction(
+        transaction: trx,
+        details: details,
+        storeSettings: store,
+      );
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Struk dikirim ke printer'),
+            backgroundColor: AppColors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal cetak: $e'),
+            backgroundColor: AppColors.error,
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -192,7 +226,7 @@ class TransactionDetailScreen extends StatelessWidget {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    '${item.qty} x ${CurrencyFormatter.format(item.price)}',
+                                    '${item.qty}${item.sellUnitName != null && item.sellUnitName!.isNotEmpty ? ' ${item.sellUnitName}' : ''} x ${CurrencyFormatter.format(item.price)}',
                                     style: const TextStyle(
                                       color: AppColors.textLight,
                                       fontSize: 12,
@@ -260,6 +294,30 @@ class TransactionDetailScreen extends StatelessWidget {
                 const SizedBox(height: 32),
 
                 // Refund Button
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      elevation: 0,
+                    ),
+                    onPressed: () => _reprint(context, trx, details),
+                    icon: const Icon(Icons.print),
+                    label: const Text(
+                      'Cetak Ulang Struk',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
