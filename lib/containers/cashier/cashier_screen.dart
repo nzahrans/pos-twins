@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../utilities/themes.dart';
 import '../../utilities/currency_format.dart';
 import '../../models/product_model.dart';
+import '../../models/product_sell_unit.dart';
 import '../../models/category_model.dart';
 import '../../cubit/product/product_cubit.dart';
 import '../../cubit/product/product_state.dart';
@@ -17,7 +18,10 @@ import '../../cubit/pending/pending_cubit.dart';
 import '../../cubit/pending/pending_state.dart';
 import '../../models/transaction_detail_model.dart';
 import '../../services/transactions_provider.dart';
+import '../../services/products_provider.dart';
 import '../../env.dart';
+import '../stock/product_form_screen.dart';
+import 'barcode_scanner_page.dart';
 
 class CashierScreen extends StatefulWidget {
   const CashierScreen({super.key});
@@ -30,17 +34,132 @@ class _CashierScreenState extends State<CashierScreen> {
   String _searchQuery = '';
   int? _selectedCategoryId;
   bool _showCategoriesFirst = true;
+  String _hidBuffer = '';
+  DateTime? _hidLastKeyAt;
+  bool _barcodeBusy = false;
 
   @override
   void initState() {
     super.initState();
     context.read<ProductCubit>().loadProducts();
     context.read<PendingCubit>().loadPendingTransactions();
+    HardwareKeyboard.instance.addHandler(_onHardwareKey);
   }
 
   @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     super.dispose();
+  }
+
+  bool _onHardwareKey(KeyEvent event) {
+    if (event is! KeyDownEvent) return false;
+
+    // Skip when typing into a text field (manual search)
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary != null && primary.context != null) {
+      final widget = primary.context!.widget;
+      if (widget.runtimeType.toString().contains('EditableText')) {
+        _hidBuffer = '';
+        return false;
+      }
+    }
+
+    final now = DateTime.now();
+    if (_hidLastKeyAt != null &&
+        now.difference(_hidLastKeyAt!) > const Duration(milliseconds: 80)) {
+      _hidBuffer = '';
+    }
+    _hidLastKeyAt = now;
+
+    if (event.logicalKey == LogicalKeyboardKey.enter ||
+        event.logicalKey == LogicalKeyboardKey.numpadEnter) {
+      final code = _hidBuffer.trim();
+      _hidBuffer = '';
+      if (code.length >= 4) {
+        _handleBarcode(code);
+        return true;
+      }
+      return false;
+    }
+
+    final char = event.character;
+    if (char != null && char.isNotEmpty && char != '\n' && char != '\r') {
+      _hidBuffer += char;
+    }
+    return false;
+  }
+
+  Future<void> _openCameraScanner() async {
+    final code = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const BarcodeScannerPage()),
+    );
+    if (code != null && code.isNotEmpty) {
+      await _handleBarcode(code);
+    }
+  }
+
+  Future<void> _handleBarcode(String barcode) async {
+    if (_barcodeBusy) return;
+    setState(() => _barcodeBusy = true);
+    try {
+      final result = await ProductsProvider.getByBarcode(barcode);
+      if (!mounted) return;
+
+      if (result != null) {
+        context.read<CashierCubit>().addToCart(
+              result.product,
+              sellUnit: result.sellUnit,
+            );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Ditambah: ${result.product.name} (${result.sellUnit.name})',
+            ),
+            duration: const Duration(milliseconds: 900),
+          ),
+        );
+        return;
+      }
+
+      final create = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('SKU belum terdaftar'),
+          content: Text('Barcode "$barcode" tidak ditemukan. Tambah produk baru?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Batal'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Tambah Produk'),
+            ),
+          ],
+        ),
+      );
+
+      if (create == true && mounted) {
+        final prodState = context.read<ProductCubit>().state;
+        final categories =
+            prodState is ProductLoaded ? prodState.categories : <CategoryModel>[];
+        await Navigator.pushNamed(
+          context,
+          '/product-form',
+          arguments: ProductFormArgs(
+            categories: categories,
+            prefilledBarcode: barcode,
+          ),
+        );
+        if (mounted) {
+          context.read<ProductCubit>().loadProducts();
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _barcodeBusy = false);
+    }
   }
 
   @override
@@ -54,6 +173,11 @@ class _CashierScreenState extends State<CashierScreen> {
           appBar: AppBar(
             title: const Text('Kasir posTWINS'),
             actions: [
+              IconButton(
+                icon: const Icon(Icons.qr_code_scanner, color: AppColors.textDark),
+                tooltip: 'Scan barcode',
+                onPressed: _barcodeBusy ? null : _openCameraScanner,
+              ),
               BlocBuilder<PendingCubit, PendingState>(
                 builder: (context, pendingState) {
                   return Stack(
@@ -542,8 +666,72 @@ class _CashierScreenState extends State<CashierScreen> {
     );
   }
 
+  Future<void> _onProductTap(ProductModel product) async {
+    if (product.stock <= 0) return;
+    final units = product.sellUnits.isNotEmpty
+        ? product.sellUnits
+        : [product.defaultSellUnit];
+
+    if (units.length == 1) {
+      context.read<CashierCubit>().addToCart(product, sellUnit: units.first);
+      return;
+    }
+
+    final selected = await showModalBottomSheet<ProductSellUnit>(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+      builder: (ctx) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  'Pilih kapasitas — ${product.name}',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                ),
+              ),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: units.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (_, i) {
+                    final u = units[i];
+                    final avail = u.availableQty(product.stock);
+                    return ListTile(
+                      enabled: avail > 0,
+                      title: Text(u.name),
+                      subtitle: Text(
+                        'Isi ${u.conversionToBase} ${product.baseUnit} • sisa $avail',
+                      ),
+                      trailing: Text(
+                        CurrencyFormatter.format(u.price),
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                      onTap: avail > 0 ? () => Navigator.pop(ctx, u) : null,
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+
+    if (selected != null && mounted) {
+      context.read<CashierCubit>().addToCart(product, sellUnit: selected);
+    }
+  }
+
   Widget _buildProductListItem(ProductModel product, String categoryName) {
     final bool isOutOfStock = product.stock <= 0;
+    final displayPrice = product.defaultSellUnit.price;
 
     return Card(
       elevation: 0,
@@ -557,11 +745,7 @@ class _CashierScreenState extends State<CashierScreen> {
         ),
       ),
       child: InkWell(
-        onTap: isOutOfStock
-            ? null
-            : () {
-                context.read<CashierCubit>().addToCart(product);
-              },
+        onTap: isOutOfStock ? null : () => _onProductTap(product),
         child: Opacity(
           opacity: isOutOfStock ? 0.6 : 1.0,
           child: Padding(
@@ -661,7 +845,7 @@ class _CashierScreenState extends State<CashierScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      CurrencyFormatter.format(product.price),
+                      CurrencyFormatter.format(displayPrice),
                       style: const TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w900,
@@ -871,13 +1055,21 @@ class _CartPanelState extends State<CartPanel> {
                     itemBuilder: (context, index) {
                       final item = state.cartItems[index];
 
-                      // Fetch max stock of this item
+                      // Fetch max stock of this item in selected sell unit
                       final prodState = context.read<ProductCubit>().state;
                       int maxStock = 999;
                       if (prodState is ProductLoaded) {
-                        final prod = prodState.products.firstWhere((p) => p.id == item.productId);
-                        maxStock = prod.stock;
+                        final prod = prodState.products.firstWhere(
+                          (p) => p.id == item.productId,
+                          orElse: () => prodState.products.first,
+                        );
+                        final conv = item.conversionToBase <= 0 ? 1.0 : item.conversionToBase;
+                        maxStock = (prod.stock / conv).floor();
                       }
+
+                      final unitLabel = item.sellUnitName != null && item.sellUnitName!.isNotEmpty
+                          ? ' • ${item.sellUnitName}'
+                          : '';
 
                       return ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -886,7 +1078,7 @@ class _CartPanelState extends State<CartPanel> {
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Text(
-                          '${CurrencyFormatter.format(item.price)} x ${item.qty}',
+                          '${CurrencyFormatter.format(item.price)} x ${item.qty}$unitLabel',
                           style: const TextStyle(color: AppColors.textLight),
                         ),
                         trailing: Row(
@@ -904,7 +1096,12 @@ class _CartPanelState extends State<CartPanel> {
                                   padding: EdgeInsets.zero,
                                   icon: const Icon(Icons.remove_circle_outline, color: AppColors.primary),
                                   onPressed: () {
-                                    context.read<CashierCubit>().updateQuantity(item.productId, -1, maxStock);
+                                    context.read<CashierCubit>().updateQuantity(
+                                          item.productId,
+                                          -1,
+                                          maxStock,
+                                          sellUnitId: item.sellUnitId,
+                                        );
                                   },
                                 ),
                                 Padding(
@@ -919,7 +1116,12 @@ class _CartPanelState extends State<CartPanel> {
                                   padding: EdgeInsets.zero,
                                   icon: const Icon(Icons.add_circle_outline, color: AppColors.primary),
                                   onPressed: () {
-                                    context.read<CashierCubit>().updateQuantity(item.productId, 1, maxStock);
+                                    context.read<CashierCubit>().updateQuantity(
+                                          item.productId,
+                                          1,
+                                          maxStock,
+                                          sellUnitId: item.sellUnitId,
+                                        );
                                   },
                                 ),
                               ],

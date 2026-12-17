@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../services/transactions_provider.dart';
 import '../../helpers/db_helper.dart';
 import '../../models/product_model.dart';
+import '../../models/product_sell_unit.dart';
 import '../../models/transaction_model.dart';
 import '../../models/transaction_detail_model.dart';
 import 'cashier_state.dart';
@@ -10,29 +11,42 @@ import 'cashier_state.dart';
 class CashierCubit extends Cubit<CashierState> {
   CashierCubit() : super(CashierState(cartItems: const []));
 
-  void addToCart(ProductModel product) {
-    final existingIndex = state.cartItems.indexWhere((item) => item.productId == product.id);
+  bool _sameLine(TransactionDetailModel item, int productId, int? sellUnitId) {
+    if (item.productId != productId) return false;
+    if (sellUnitId == null && item.sellUnitId == null) return true;
+    return item.sellUnitId == sellUnitId;
+  }
+
+  void addToCart(ProductModel product, {ProductSellUnit? sellUnit}) {
+    final unit = sellUnit ?? product.defaultSellUnit;
+    final available = unit.availableQty(product.stock);
+    if (available <= 0) return;
+
+    final existingIndex = state.cartItems.indexWhere(
+      (item) => _sameLine(item, product.id!, unit.id),
+    );
 
     List<TransactionDetailModel> updatedCart = List.from(state.cartItems);
 
     if (existingIndex >= 0) {
       final existingItem = state.cartItems[existingIndex];
-      updatedCart[existingIndex] = TransactionDetailModel(
-        productId: existingItem.productId,
-        productName: existingItem.productName,
-        hpp: existingItem.hpp,
-        price: existingItem.price,
-        qty: existingItem.qty + 1,
-        total: existingItem.price * (existingItem.qty + 1),
+      final newQty = existingItem.qty + 1;
+      if (newQty > available) return;
+      updatedCart[existingIndex] = existingItem.copyWith(
+        qty: newQty,
+        total: existingItem.price * newQty,
       );
     } else {
       updatedCart.add(TransactionDetailModel(
         productId: product.id!,
+        sellUnitId: unit.id,
+        sellUnitName: unit.name,
+        conversionToBase: unit.conversionToBase,
         productName: product.name,
-        hpp: product.hpp,
-        price: product.price,
+        hpp: unit.hpp,
+        price: unit.price,
         qty: 1,
-        total: product.price,
+        total: unit.price,
       ));
     }
 
@@ -42,8 +56,10 @@ class CashierCubit extends Cubit<CashierState> {
     ));
   }
 
-  void updateQuantity(int productId, int change, int maxStock) {
-    final index = state.cartItems.indexWhere((item) => item.productId == productId);
+  void updateQuantity(int productId, int change, int maxStock, {int? sellUnitId}) {
+    final index = state.cartItems.indexWhere(
+      (item) => _sameLine(item, productId, sellUnitId),
+    );
     if (index < 0) return;
 
     List<TransactionDetailModel> updatedCart = List.from(state.cartItems);
@@ -53,11 +69,8 @@ class CashierCubit extends Cubit<CashierState> {
     if (newQty <= 0) {
       updatedCart.removeAt(index);
     } else {
-      updatedCart[index] = TransactionDetailModel(
-        productId: currentItem.productId,
-        productName: currentItem.productName,
-        hpp: currentItem.hpp,
-        price: currentItem.price,
+      if (maxStock > 0 && newQty > maxStock) return;
+      updatedCart[index] = currentItem.copyWith(
         qty: newQty,
         total: currentItem.price * newQty,
       );
@@ -69,9 +82,9 @@ class CashierCubit extends Cubit<CashierState> {
     ));
   }
 
-  void removeFromCart(int productId) {
+  void removeFromCart(int productId, {int? sellUnitId}) {
     List<TransactionDetailModel> updatedCart = List.from(state.cartItems);
-    updatedCart.removeWhere((item) => item.productId == productId);
+    updatedCart.removeWhere((item) => _sameLine(item, productId, sellUnitId));
 
     emit(state.copyWith(
       cartItems: updatedCart,
@@ -132,7 +145,6 @@ class CashierCubit extends Cubit<CashierState> {
       final double finalChangeAmount = state.paidAmount - finalTotal < 0 ? 0.0 : state.paidAmount - finalTotal;
 
       if (state.pendingTransactionId != null) {
-        // --- Settling Existing Pending Transaction ---
         final pendingId = state.pendingTransactionId!;
 
         final success = await TransactionsProvider.updateStatus(
@@ -169,7 +181,6 @@ class CashierCubit extends Cubit<CashierState> {
 
         emit(state.copyWith(status: CashierStatus.success, resetPendingId: true));
       } else {
-        // --- Creating New Transaction ---
         final dateStr = DateFormat('yyyyMMdd').format(now);
         final invoiceNo = 'TRX-$dateStr-001';
 
@@ -188,7 +199,6 @@ class CashierCubit extends Cubit<CashierState> {
           paymentTime: now,
         );
 
-        // Save to MySQL via API
         final successId = await TransactionsProvider.create(transaction, state.cartItems);
         if (successId == null) {
           throw Exception("Gagal menyimpan transaksi di server.");
@@ -211,7 +221,6 @@ class CashierCubit extends Cubit<CashierState> {
             paymentTime: now,
           );
 
-          // Save to SQLite
           await DbHelper.instance.saveTransaction(txToSave, state.cartItems);
         } catch (e) {
           print('SQLite local backup error: $e');
